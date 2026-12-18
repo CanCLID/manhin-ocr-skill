@@ -923,6 +923,8 @@ def finalize(book: Path, sealed: Sealed, inputs: Inputs, arguments: argparse.Nam
         source = repaired / "combined-repaired.md"
         manifest = repaired / "boundaries.json"
         boundaries = load_boundary_manifest(manifest)
+    folios = folio_table(book, inputs, len(sealed.marker))
+    backwards = _folio.descending(folios)
     book_text = source.read_bytes().decode("utf-8")
     if getattr(arguments, "extract_figures", False):
         figures = _figures.find(inputs.ocr_a, sealed.marker_pages(), inputs.ocr_b)
@@ -935,6 +937,13 @@ def finalize(book: Path, sealed: Sealed, inputs: Inputs, arguments: argparse.Nam
         pictures = []
         placed = book_text
         joins = boundaries
+    if backwards:
+        # A stretch read from its last scan back (folio.descending): the page
+        # before in the PDF is the page after in print, so no text runs on
+        # across those breaks, whatever the repair took their edges for.
+        turned = {scan for run in backwards for scan in range(run["scans"][0] + 1, run["scans"][1] + 1)}
+        joins = {scan: "paragraph" if scan in turned and label in ("join", "list-cont") else label
+                 for scan, label in joins.items()}
     if joins != boundaries:
         manifest = finish / BOUNDARIES_NAME
         _write_if_changed(manifest, json.dumps({"boundaries": {str(page): label for page, label in sorted(joins.items())}},
@@ -1008,7 +1017,6 @@ def finalize(book: Path, sealed: Sealed, inputs: Inputs, arguments: argparse.Nam
         else:
             _write_if_changed(scan, marked)
             marks = {"scanMarks": len(SCAN_MARK_RE.findall(marked))}
-    folios = folio_table(book, inputs, len(sealed.marker))
     if folios is None:
         (finish / FOLIO_NAME).unlink(missing_ok=True)
     else:
@@ -1019,7 +1027,7 @@ def finalize(book: Path, sealed: Sealed, inputs: Inputs, arguments: argparse.Nam
             "footnotesRelabelled": notes["relabelled"], "footnotesAcrossPages": len(notes["crossPage"]),
             "notePagesLeft": len(notes["left"]), "unpairedNotes": unpaired,
             "loopsCut": len(residue["loops"]), "loopCharactersCut": sum(c["cutCharacters"] for c in residue["loops"]),
-            "stampsCut": len(residue["stamps"]),
+            "stampsCut": len(residue["stamps"]), "pagesBackwards": backwards,
             "extractFigures": bool(getattr(arguments, "extract_figures", False)),
             "renumberFootnotes": renumber_fn,
             "relocateFootnotes": relocate_fn,
@@ -1238,6 +1246,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "note-unmatched": ("marks", "呢版嘅註號同註唔係一個對一個：配唔上嘅冇寫成腳註，照印咗嘅樣留低，要對圖"),
     # structure
     "unit-not-in-scan": ("structure", "目錄有、正文搵唔到嘅篇"),
+    "pages-backwards": ("structure", "印刷頁碼倒住行：呢段係倒翻（兩種文字合訂嘅翻轉本），要由最後一頁向前讀；正文照 PDF 頁次排"),
     "leaves-missing": ("structure", "頁碼跳咗，可能漏咗頁"),
     "HEAD-FRAGMENT": ("structure", "頁頂標題可能係上一頁未完嘅句"),
     "TOC-UNMATCHED": ("structure", "目錄項喺正文搵唔到"),
@@ -1496,6 +1505,7 @@ def collect_items(book: Path, sealed: Sealed, *, single_engine: bool = False) ->
                           "audit"))
     items.extend(figure_items(book))
     items.extend(residue_items(book))
+    items.extend(backwards_items(book))
     # A page whose note numbers phase 3 already doubts (note-markers-unverified:
     # numbers the engines read and the page lacks) has its doubt already: 352 of
     # the 375 pages a historical monograph leaves as printed, 3 of 5 on a multi-volume archival compilation 2-5 (2026-10-24).
@@ -1604,6 +1614,18 @@ def residue_items(book: Path) -> list[Item]:
         what = "浮水印" if stamp.get("kind") == "watermark" else "館藏章"
         items.append(Item("format", "library-stamp-cut", stamp.get("page"), f"{what}「{stamp.get('text')}」", "finish"))
     return items
+
+
+def backwards_items(book: Path) -> list[Item]:
+    """One doubt for each stretch of pages the book prints backwards against
+    the PDF (folio.descending, from finish/folio.json)."""
+    try:
+        folios = json.loads((book / FINISH_DIR / FOLIO_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [Item("structure", "pages-backwards", run["scans"][0],
+                 f"PDF 第 {run['scans'][0]}–{run['scans'][1]} 頁印刷頁碼由 {run['folios'][0]} 倒數到 {run['folios'][1]}："
+                 "由後面讀向前；分頁位唔駁句", "finish") for run in _folio.descending(folios)]
 
 
 # Doubts that say a page went another way than the merge it is built for -
@@ -1982,6 +2004,10 @@ def run(book: Path, arguments: argparse.Namespace, report: dict[str, Any],
                  "repeated copies)")
     if finalized.get("stampsCut"):
         line += f"; {finalized['stampsCut']} library stamp(s) taken out"
+    for run in finalized.get("pagesBackwards") or []:
+        log.warning(f"pages {run['scans'][0]}-{run['scans'][1]} of the PDF are printed backwards (folios "
+                    f"{run['folios'][0]} down to {run['folios'][1]}): that part is read from its last page; "
+                    f"{FINAL} keeps the PDF's order")
     if doubts.get("firstChecks"):
         checks = doubts["firstChecks"]
         log.warning(f"{len(checks)} page(s) to check first against the PDF (要先核嘅頁 at the top of {DOUBTS}): "

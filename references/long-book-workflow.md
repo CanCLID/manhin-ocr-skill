@@ -283,7 +283,7 @@ ATX 標題放喺收尾 `#` 之前，硬換行放喺行尾兩個空格或者 `\` 
 
 **標點**：`punctuation-partial`（標點可能漏咗）、`punctuation-count-mismatch`（保留嘅標點數同 census 差過界線）、`doubled-count-mismatch`（雙圈數唔一致）、`punctuation-unread`（有幾個字之間嘅標點冇讀過）、`punctuation-left-bare`（頁上有標點，嗰段一個都冇加）、`punctuation-whole-page`（成頁一次過加，冇逐段核）、`MARK-UNBALANCED`（括號或者引號唔成對）、`MARK-REVERSED`（倒轉咗嘅「）（」）、`MARK-SHAPE`（括號形狀可疑）、`retry-marks-unverified`（重試過嘅標點段，第一次答案嘅符號寫唔返）、`heading-mark-unread`（標題入面兩個引擎都冇讀到嘅標點）、`run-mark-dropped`（寫數字嗰陣刪咗或者換咗兩個引擎都冇讀到嘅標點）、`note-markers-unverified`（引擎讀到嘅註號頁面冇或者數值唔同）、`note-unpaired`（頁底嘅註冇註號、配唔到正文，寫做未配對嘅註：final.md 入面係引用段 `> `，唔會切開句子）、`note-unmatched`（註號同註唔係一個對一個，照原印留低）。
 
-**分頁、標題同目錄**：`unit-not-in-scan`（目錄有、正文搵唔到嘅篇）、`leaves-missing`（頁碼跳咗：用戶對 PDF 睇係咪真係缺頁；agent 唔好自己補）、`HEAD-FRAGMENT`（頁頂標題可能係上一頁未完嘅句）、`TOC-UNMATCHED`（目錄項喺正文搵唔到）、`heading-kind-unknown`（認唔到係乜嘅標題，級數照舊）、`JOIN-UNRESOLVED`（分頁位冇 label）。
+**分頁、標題同目錄**：`pages-backwards`（印刷頁碼連續四頁或以上逐頁倒數：兩種文字合訂嘅翻轉本，後半由封底讀起。正文照 PDF 頁次排，唔掉轉次序，嗰段嘅分頁位一律分段、唔駁句；`finish-book.log` 有一行 `WARNING`，交付要講畀用戶知邊幾頁倒讀。量過 4,109 份頁碼表，中咗 5 本，全部係翻轉本）、`unit-not-in-scan`（目錄有、正文搵唔到嘅篇）、`leaves-missing`（頁碼跳咗：用戶對 PDF 睇係咪真係缺頁；agent 唔好自己補）、`HEAD-FRAGMENT`（頁頂標題可能係上一頁未完嘅句）、`TOC-UNMATCHED`（目錄項喺正文搵唔到）、`heading-kind-unknown`（認唔到係乜嘅標題，級數照舊）、`JOIN-UNRESOLVED`（分頁位冇 label）。
 
 **表格**：
 

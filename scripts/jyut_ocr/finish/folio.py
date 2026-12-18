@@ -79,6 +79,37 @@ def table(model: Mapping[str, Any], pdf_sha256: str | None, pdf_pages: int) -> d
             **({"jumps": jumps} if jumps else {})}
 
 
+# A stretch bound the other way: this many pages at least, each folio read
+# alone on its page, no more than DESCENDING_GAP scans between two readings.
+# Measured on a library's 4,109 folio tables (2026-12-18): 5 hold one, of 14
+# to 43 pages, and all 5 are books of two languages bound tail to tail (the
+# Chinese read from the front cover, the English, Russian or Mongolian from
+# the back one, by the library's records); no other table holds even 4.
+DESCENDING_PAGES = 4
+DESCENDING_GAP = 4
+
+
+def descending(folios: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """The stretches of a folio table whose printed numbers go down by one a
+    page: part of the book is read from its last scan back.  Each is its
+    scans and the folios printed on the first and the last of them."""
+    points = []
+    for scan, entry in ((folios or {}).get("pages") or {}).items():
+        read = entry.get("read") or ([entry["folio"]] if entry.get("basis") == "read" else [])
+        if len(read) == 1:
+            points.append((int(scan), read[0]))
+    found: list[list[tuple[int, int]]] = []
+    for scan, folio in sorted(points):
+        if found:
+            last_scan, last_folio = found[-1][-1]
+            if scan - last_scan <= DESCENDING_GAP and last_folio - folio == scan - last_scan:
+                found[-1].append((scan, folio))
+                continue
+        found.append([(scan, folio)])
+    return [{"scans": [run[0][0], run[-1][0]], "folios": [run[0][1], run[-1][1]]}
+            for run in found if len(run) >= DESCENDING_PAGES]
+
+
 def label(folios: Mapping[str, Any], scan: int) -> int | None:
     """The printed page number of SCAN in a folio table, or None."""
     for run in folios.get("runs") or []:
