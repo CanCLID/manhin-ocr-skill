@@ -147,7 +147,8 @@ from jyut_ocr.proofread.crops import (  # noqa: E402
     text_columns, upscale_crop,
 )
 from jyut_ocr.proofread.variants import (  # noqa: E402
-    ALLOGRAPHS, TS_CHARACTERS, VARIANT_LIST, classify_pair, converted_against_b, opencc_allographs,
+    ALLOGRAPHS, PRINT_FORMS, TS_CHARACTERS, VARIANT_LIST, classify_pair, converted_against_b, opencc_allographs,
+    print_forms, traditional_print_form,
     resolve_variant, simplified_as_read, simplified_form, simplified_script, traditional_forms,
     user_variant_rulings, variant_fold, variant_model_sites, variant_person_unruled,
     variant_ruling_by, variant_rulings_report, variant_rulings_seal, variant_segment,

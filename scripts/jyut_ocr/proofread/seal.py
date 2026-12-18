@@ -30,7 +30,7 @@ from jyut_ocr.proofread.core import (  # noqa: E402
     facade_attr, punctuation_mode, space_clause_enabled,
 )
 from jyut_ocr.proofread.variants import (  # noqa: E402
-    opencc_allographs, user_variant_rulings, _LIST_SHA256,
+    opencc_allographs, print_forms, user_variant_rulings, _LIST_SHA256,
 )
 from jyut_ocr.proofread.adjudicate import NEIGHBOUR_WINDOW  # noqa: E402
 from jyut_ocr.proofread.furniture import learned_heads_seal  # noqa: E402
@@ -350,7 +350,11 @@ PROVENANCE_ABSENT_MEANS = {"tableOrientation": "auto"}
 # proofreading again, so such a page is current; validate_completion says
 # which keys it lacks (LEGACY_REASON) and the run report marks it legacy.
 # A key that is present is compared as always.
-LEGACY_ABSENT_KEYS = frozenset({"variantPairs", "agreedMarks", "unreadTableCharacters", *SEALED_ON})
+# The list of the forms traditional letterpress prints (variants.print_forms,
+# 2026-12-18).  It decides no question's answer, so no request ID carries it
+# (packet_request_config): the answers a book in progress holds stay its own.
+PRINT_FORMS_KEY = "printFormsSha256"
+LEGACY_ABSENT_KEYS = frozenset({"variantPairs", "agreedMarks", "unreadTableCharacters", PRINT_FORMS_KEY, *SEALED_ON})
 LEGACY_REASON = "legacy seal, accepted as sealed; made before the rules "
 # Switch --content-fidelity on (absent: off).  Compared one way only
 # (validate_completion): a run with it on does not take a page sealed
@@ -389,7 +393,7 @@ def packet_request_config(arguments: Any) -> dict[str, str]:
     refused-table switches (the question asked is the same either way)."""
     config = {key: value for key, value in decision_provenance(arguments).items()
               if key not in INFORMATIONAL_PROVENANCE
-              and key not in (CONTENT_FIDELITY_KEY, BUILD_REFUSED_TABLES_KEY)}
+              and key not in (CONTENT_FIDELITY_KEY, BUILD_REFUSED_TABLES_KEY, PRINT_FORMS_KEY)}
     # Packet's historical default was fusion. The exact same question keeps
     # its stored answer ID, whether requested as auto or explicitly fused.
     if punctuation_mode(arguments) == "fused":
@@ -422,6 +426,8 @@ def decision_provenance(arguments: Any) -> dict[str, str]:
         # are two forms of one character (variant_classes).
         "variantListSha256": (user_variant_rulings(), _LIST_SHA256.get("variantList", ""))[1],
         "allographsSha256": (opencc_allographs(), _LIST_SHA256.get("allographs", ""))[1],
+        # Which form of a pair a traditional book prints (print_forms).
+        PRINT_FORMS_KEY: (print_forms(), _LIST_SHA256.get("printForms", ""))[1],
         # Since 2026-10-13 only the lists say which pairs are forms of one
         # character, never the model (classify_pair), so a page sealed when
         # the model's answer could decide is not current.

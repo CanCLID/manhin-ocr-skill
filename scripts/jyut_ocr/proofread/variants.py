@@ -118,6 +118,47 @@ def traditional_forms() -> dict[str, str]:
     return _TRADITIONAL_FORMS
 
 
+# The forms traditional letterpress prints, for a disagreement between the two
+# engines only (resolve_variant): each pair's printed form first.  Read off
+# page images, never generated from a character table (print-forms.txt says
+# how); either engine writes the modern form for the printed one far more
+# often than the other way round, so the one that read the printed form saw it.
+PRINT_FORMS = VARIANT_LIST.with_name("print-forms.txt")
+_PRINT_FORMS: dict[frozenset, str] | None = None
+
+
+def print_forms() -> dict[frozenset, str]:
+    """Each pair of PRINT_FORMS -> the form the page prints.  A missing or
+    unreadable list gives none."""
+    global _PRINT_FORMS
+    if _PRINT_FORMS is None:
+        try:
+            raw = facade_attr("PRINT_FORMS", PRINT_FORMS).read_bytes()
+            lines = raw.decode("utf-8").splitlines()
+            _LIST_SHA256["printForms"] = sha256_bytes(raw)
+        except (OSError, UnicodeError):
+            lines = []
+        _PRINT_FORMS = {frozenset(line.strip()): line.strip()[0] for line in lines
+                        if len(line.strip()) == 2 and not line.startswith("#")}
+    return _PRINT_FORMS
+
+
+def traditional_print_form(x: str, y: str) -> tuple[str, str] | None:
+    """The form a book printed in traditional script has where the engines read
+    X and Y, two forms of one character, and what decided it: "print" (the
+    letterpress form, print_forms) or "script" (one is the other's form in
+    simplified script alone: the traditional one).  None: neither says."""
+    printed = print_forms().get(frozenset((x, y)))
+    if printed:
+        return printed, "print"
+    table = traditional_forms()
+    if y in table.get(x, ""):
+        return x, "script"
+    if x in table.get(y, ""):
+        return y, "script"
+    return None
+
+
 def simplified_form(text: str) -> str:
     """TEXT with each character only traditional script has in its first
     simplified form (來 -> 来, 崙 -> 仑): for comparing an answer in
@@ -341,10 +382,24 @@ def variant_rulings_seal(raw: Mapping[str, Any], path: Path, rulings: Mapping[fr
 def resolve_variant(seg: Mapping[str, Any], arguments: Any) -> tuple[str, str, list[str]]:
     """Resolve a variant-form disagreement from the book's per-pair rulings.
 
-    A pair without a ruling takes the engine the book's rulings favour (the
+    A ruling the model made (variant_ruling_by) is used as a person's is.
+    In a book printed in traditional script a pair without a ruling takes the
+    form such a book prints (traditional_print_form): the letterpress form on
+    the list (敎 for 敎/教), else the traditional form where the two differ in
+    script alone (統 for 統/统: engine B writes running hand in simplified
+    script).  Any other pair takes the engine the book's rulings favour (the
     engine whose forms were ruled printed more often); with no rulings at all,
-    the reading preference.  Unruled pairs are reported, not hidden.  A
-    ruling the model made (variant_ruling_by) is used as a person's is.
+    engine B.  Until 2026-12-18 every unruled pair took the reading
+    preference, which is measured on misreadings and says nothing about
+    forms.  Measured on the benchmark's 133 variant disagreements in
+    traditional books (its reference corrected at 12 sites from the page
+    images: 敎 printed where it holds 教, 収 where it holds 收): the preference
+    wrote 70 as printed, engine B alone 63, this order 118.  On ten books'
+    5,817 disagreements, 223 looked at, engine B read the printed form on
+    nine in ten of the sites the crops could tell; engine A's are those the
+    list names (决 for 決, 爲 for 為, 市 for 巿).  Both engines reading one
+    wrong form alike was seen once in 882 sites, so agreement stays.
+    Unruled pairs the two steps leave open are reported, not hidden.
     In a book printed in simplified script (simplified_script), a pair
     without a ruling whose forms differ in script alone (one is the other's
     only in traditional script: 諭/谕, 並/并; traditional_forms) takes engine
@@ -361,18 +416,21 @@ def resolve_variant(seg: Mapping[str, Any], arguments: Any) -> tuple[str, str, l
     variant-ruling when a person's rulings decided every site,
     variant-model-ruling when the model's did, variant-person-and-model-ruling
     when both did, variant-script when the print's script decided every site,
-    and the engine the unruled sites took otherwise (a site the script
-    decided counts as ruled there).  Which sites the model ruled is listed per
+    variant-print-form when the letterpress list decided every site, alone or
+    with the script, and the engine the unruled sites took otherwise (a site the script
+    or the list decided counts as ruled there).  Which sites the model ruled is listed per
     site (variant_model_sites).
     """
     rulings = getattr(arguments, "variant_rulings", None) or {}
     ruled_by = getattr(arguments, "variant_ruled_by", None) or {}
+    simplified = getattr(arguments, "simplified_script", False)
     engine = getattr(arguments, "variant_engine", None) or (
-        arguments.prefer_engine if arguments.prefer_engine in ("A", "B")
+        "B" if not simplified
+        else arguments.prefer_engine if arguments.prefer_engine in ("A", "B")
         else getattr(arguments, "fallback_engine", "A"))
-    script = traditional_forms() if getattr(arguments, "simplified_script", False) else {}
+    script = traditional_forms() if simplified else {}
     a, b = CJK(seg["a"]), CJK(seg["b"])
-    out, unruled, ruled, by_model, by_script = [], [], 0, 0, 0
+    out, unruled, ruled, by_model, by_script, by_print = [], [], 0, 0, 0, 0
     for x, y in zip(a, b):
         if x == y:
             out.append(x)
@@ -385,14 +443,19 @@ def resolve_variant(seg: Mapping[str, Any], arguments: Any) -> tuple[str, str, l
         elif y in script.get(x, "") or x in script.get(y, ""):
             out.append(y)
             by_script += 1
+        elif not simplified and (form := traditional_print_form(x, y)) is not None:
+            out.append(form[0])
+            by_print += form[1] == "print"
+            by_script += form[1] == "script"
         else:
             out.append(y if engine == "B" else x)
             unruled.append(f"{x}|{y}")
-    how = ("variant-script" if not unruled and not ruled
+    how = ("variant-print-form" if not unruled and not ruled and by_print
+           else "variant-script" if not unruled and not ruled
            else "variant-model-ruling" if not unruled and by_model == ruled
            else "variant-person-and-model-ruling" if not unruled and by_model
            else "variant-ruling" if not unruled
-           else f"variant-unruled-engine-{engine}" if not ruled and not by_script
+           else f"variant-unruled-engine-{engine}" if not ruled and not by_script and not by_print
            else f"variant-partly-ruled-engine-{engine}")
     return "".join(out), how, unruled
 

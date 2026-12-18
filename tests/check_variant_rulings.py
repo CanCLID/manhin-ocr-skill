@@ -133,8 +133,8 @@ with stand_in.book(PAGES) as root:
     check("resume: its ruling is written and said to be the model's, the pair it left unruled falls back",
           ([(d["engineA"], d["resolved"], d["resolved_by"]) for d in page["engineDisagreements"]
             if d["resolved_by"].startswith("variant")], page.get("variantRuledByModel")),
-          ([("爲", "為", "variant-unruled-engine-B"), ("淸", "清", "variant-model-ruling"),
-            ("麼", "麽", "variant-unruled-engine-B"), ("眞", "真", "variant-unruled-engine-B")], ["淸|清"]))
+          ([("爲", "爲", "variant-print-form"), ("淸", "清", "variant-model-ruling"),
+            ("麼", "麽", "variant-print-form"), ("眞", "眞", "variant-print-form")], ["淸|清"]))
     before = (root / "variant-rulings.json").read_bytes()
     profile_book(root)
     check("resume: a re-profile leaves the file byte for byte", (root / "variant-rulings.json").read_bytes(),
@@ -256,7 +256,7 @@ check("phase 3: a model ruling whose printed form a person changed is theirs",
 record, markdown, report = proofread({"rulings": [MODEL]}, "此事爲淸國家計理財政", "此事為清國家計理財政")
 check("phase 3: a segment the model ruled in part - its model site listed and counted",
       (pp.CJK(markdown), variant_rows(record), record.get("variantRuledByModel"), report["variantRulings"]["model"]),
-      ("此事爲清國家計理財政", [("爲淸", "為清", "爲清", "variant-partly-ruled-engine-A")], ["淸|清"],
+      ("此事爲清國家計理財政", [("爲淸", "為清", "爲清", "variant-model-ruling")], ["淸|清"],
        [{"pair": "淸|清", "printed": "清", "occurrences": 1}]))
 record, markdown, report = proofread({"rulings": [PERSON, MODEL]}, "此事爲淸國家計理財政", "此事為清國家計理財政")
 check("phase 3: a segment a person and the model ruled - labelled as both, the model's site listed",
@@ -280,12 +280,43 @@ check("phase 3: a person's rulings only - resolved as before, no model key on th
       (variant_rows(person_record), "variantRuledByModel" in person_record),
       ([("爲", "為", "為", "variant-ruling"), ("淸", "清", "清", "variant-ruling")], False))
 bare_record, bare_markdown, bare_report = proofread()
-check("phase 3: no rulings - the reading preference, the pairs queued, no model key",
+check("phase 3: no rulings - the form the book prints, no pair queued, no model key",
       (variant_rows(bare_record), "variantRuledByModel" in bare_record, bare_report["variantQueue"],
        bare_report["variantRulings"]),
-      ([("爲", "為", "爲", "variant-unruled-engine-A"), ("淸", "清", "淸", "variant-unruled-engine-A")], False,
-       [{"pair": "爲|為", "occurrences": 1}, {"pair": "淸|清", "occurrences": 1}],
+      ([("爲", "為", "爲", "variant-print-form"), ("淸", "清", "淸", "variant-print-form")], False, [],
        {"file": None, "sha256": "", "fileSha256": "", "person": [], "model": []}))
+
+# --- a book printed in traditional script: a pair the rulings leave open takes the form such
+# a book prints, whichever engine read it, whatever the reading preference (resolve_variant) ---
+def traditional(a, b, **more):
+    return pp.resolve_variant({"a": a, "b": b}, SimpleNamespace(**{"prefer_engine": "A", **more}))
+
+
+check("traditional script: the letterpress form, engine B's reading or engine A's",
+      [traditional(a, b) for a, b in ("教敎", "敎教", "決决", "决決")],
+      [("敎", "variant-print-form", [])] * 2 + [("决", "variant-print-form", [])] * 2)
+check("traditional script: the list is read off page images - 會 and 市 are printed, not their rarer allographs",
+      [traditional(a, b)[0] for a, b in ("會㑹", "市巿")], ["會", "市"])
+check("traditional script: forms apart in script alone - the traditional one (engine B on running hand)",
+      [traditional(a, b) for a, b in ("統统", "赣贛")], [("統", "variant-script", []), ("贛", "variant-script", [])])
+check("traditional script: a pair neither step names - engine B's, reported unruled",
+      traditional("告", "吿"), ("吿", "variant-unruled-engine-B", ["告|吿"]))
+check("traditional script: ... the engine the book's rulings favour before engine B",
+      traditional("告", "吿", variant_engine="A"), ("告", "variant-unruled-engine-A", ["告|吿"]))
+check("traditional script: a listed and an open pair in one segment",
+      traditional("教告", "敎吿"), ("敎吿", "variant-partly-ruled-engine-B", ["告|吿"]))
+check("traditional script: a ruling stands over the list",
+      traditional("教", "敎", variant_rulings={frozenset("教敎"): "教"}, variant_ruled_by={frozenset("教敎"): "person"}),
+      ("教", "variant-ruling", []))
+check("simplified script: the list is not used", traditional("為", "爲", simplified_script=True),
+      ("為", "variant-unruled-engine-A", ["為|爲"]))
+check("print-forms.txt: every pair is two forms of one character to the variant lists, listed once",
+      ([p for p in pp.print_forms() if pp.classify_pair(*sorted(p)) != "variant"], len(pp.print_forms())),
+      ([], sum(len(line) == 2 for line in pp.PRINT_FORMS.read_text(encoding="utf-8").splitlines())))
+sealed = {**pp.decision_provenance(SimpleNamespace())}
+check("the list is sealed, its absence is legacy, and no packet request ID carries it",
+      (len(sealed["printFormsSha256"]), "printFormsSha256" in pp.LEGACY_ABSENT_KEYS,
+       "printFormsSha256" in pp.packet_request_config(SimpleNamespace())), (64, True, False))
 
 # --- phase 3, a book printed in simplified script: a pair the rulings leave open whose
 # forms differ in script alone takes engine B's form (resolve_variant) ----------------
@@ -350,6 +381,8 @@ check("long-book-workflow.md: what phase 3 seals for the rulings of a file the v
        if name not in workflow], [])
 check("long-book-workflow.md: what phase 3 writes and seals in a book printed in simplified script",
       [name for name in ("variant-script", "answeredTraditional", "simplified_script") if name not in workflow], [])
+check("long-book-workflow.md: how a traditional book's open pairs are written",
+      [name for name in ("variant-print-form", "print-forms.txt", "printFormsSha256") if name not in workflow], [])
 
 print("FAILED" if failures else "all variant-ruling checks passed")
 sys.exit(1 if failures else 0)

@@ -77,7 +77,9 @@ Render 由 `survey_pdf.py PDF BOOK` 做（純 CPU，`--jobs` 係同時幾多個 
 
 A 套佢一樣出 packet 題（exit `10`）；B 套經 http 問模型。`--workers` 要等於 server 嘅並行數：`env.sh` 有 `PROOFREAD_MAX_INFLIGHT`（安裝器 `--local-model-concurrency N` 寫）就唔使畀，`--backend http` 預設用佢；冇就照 `SKILL.md` 一問用戶。
 
-**異體唔使人裁，流程亦唔等人**：一對字形邊個係字表（`references/variant-equivalents.json`、OpenCC 異體表）話係同一個字，phase 3 先當異體處理。冇裁定嘅對，跟本書裁定偏向嘅引擎；冇裁定就跟 `preferEngine`。Profile 隔籬可以有人寫嘅 `variant-rulings.json`（`--variant-rulings` 指定），逐對寫 `printed`；有就照用，冇就照上面揀，唔停低等。2026-10-12 之前 profile 會叫模型投票寫呢個檔：嗰啲裁定記住 `ruledBy: model`，冇裁到嘅對喺 `modelUnruled`；照人嘅裁定咁用，頁面嘅 seal 記 `variantRulings`（`variantRulingsSha256`）同 `variantRuledByModel`（邊啲位係模型定），合併段記 `variant-ruling`、`variant-model-ruling`、`variant-person-and-model-ruling`。
+**異體唔使人裁，流程亦唔等人**：一對字形邊個係字表（`references/variant-equivalents.json`、OpenCC 異體表）話係同一個字，phase 3 先當異體處理。冇裁定嘅對照下一段揀（繁體書）或者跟 `preferEngine`（簡體書）。Profile 隔籬可以有人寫嘅 `variant-rulings.json`（`--variant-rulings` 指定），逐對寫 `printed`；有就照用，冇就照上面揀，唔停低等。2026-10-12 之前 profile 會叫模型投票寫呢個檔：嗰啲裁定記住 `ruledBy: model`，冇裁到嘅對喺 `modelUnruled`；照人嘅裁定咁用，頁面嘅 seal 記 `variantRulings`（`variantRulingsSha256`）同 `variantRuledByModel`（邊啲位係模型定），合併段記 `variant-ruling`、`variant-model-ruling`、`variant-person-and-model-ruling`。
+
+**繁體書**：冇裁定嘅對依次揀：（一）`references/print-forms.txt` 有嗰對，就寫舊鉛印字形，唔理係邊個引擎讀到（敎/教 寫敎、决/決 寫决；`variant-print-form`）；（二）淨係繁簡之別（統/统、贛/赣）就寫繁體（`variant-script`）：引擎 B 會將行書手稿讀成簡體；（三）其餘跟本書裁定偏向嘅引擎，冇裁定就跟引擎 B（`variant-unruled-engine-B`）。2026-12-18 之前一律跟 `preferEngine`，但佢係量讀錯字，同字形冇關係。實測評測集 133 個分歧（標準答案有 12 個字形對過頁圖改正）：舊做法寫啱 70 個，淨跟引擎 B 63 個，而家 118 個。兩個引擎一齊寫錯字形嘅，882 個位得 1 個，所以一致嘅字唔問。字形表淨收對過頁圖嘅對，淨係兩個引擎有分歧先用，唔係正規化表。頁面 seal 記 `printFormsSha256`；之前封嘅頁冇呢個 key，照當 current，想套用新規則就 `--overwrite`。
 
 **簡體書**：兩個引擎嘅字多數係簡體（`simplified_script`）嘅書，淨係繁簡寫法唔同嘅一對（諭/谕）跟引擎 B 嘅寫法（`variant-script`）：實測引擎 A 會將簡體印嘅題目讀成繁體。裁決用繁體答嘅，寫返頁面嗰種寫法，原本答案記 `answeredTraditional`；寫唔定就記 `answer-script-converted` 疑點。
 
