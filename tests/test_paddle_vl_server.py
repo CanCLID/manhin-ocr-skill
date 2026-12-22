@@ -34,25 +34,25 @@ class ServerBackendTests(unittest.TestCase):
             (directory / "model.safetensors").write_bytes(role.encode() * 8)
             self.weights[role] = {"directory": str(directory)}
         self.server = {"backend": "sglang-server", "url": "http://127.0.0.1:31500/v1",
-                       "model": "PaddleOCR-VL-1.6", "concurrency": 16, "layoutDevice": "gpu:0"}
+                       "model": "PaddleOCR-VL-1.8", "concurrency": 16, "layoutDevice": "gpu:0"}
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def test_the_identity_names_the_server_and_attests_the_pinned_weights(self):
-        identity = paddle.server_identity("sglang-server", self.weights, "PaddleOCR-VL-1.6", "dep-1", 16)
+        identity = paddle.server_identity("sglang-server", self.weights, "PaddleOCR-VL-1.8", "dep-1", 16)
         self.assertEqual((identity["name"], identity["apiModel"], identity["serverRevision"],
-                          identity["vlRecMaxConcurrency"]), ("sglang-server", "PaddleOCR-VL-1.6", "dep-1", 16))
+                          identity["vlRecMaxConcurrency"]), ("sglang-server", "PaddleOCR-VL-1.8", "dep-1", 16))
         self.assertEqual(set(identity["modelAssetsSha256"]), {"vl", "layout"})
         # Other weights, another deployment or another concurrency: another reader.
         (Path(self.weights["vl"]["directory"]) / "model.safetensors").write_bytes(b"other")
-        changed = paddle.server_identity("sglang-server", self.weights, "PaddleOCR-VL-1.6", "dep-1", 16)
+        changed = paddle.server_identity("sglang-server", self.weights, "PaddleOCR-VL-1.8", "dep-1", 16)
         self.assertNotEqual(changed["modelAssetsSha256"]["vl"], identity["modelAssetsSha256"]["vl"])
-        self.assertNotEqual(paddle.server_identity("sglang-server", self.weights, "PaddleOCR-VL-1.6", "dep-2", 16),
+        self.assertNotEqual(paddle.server_identity("sglang-server", self.weights, "PaddleOCR-VL-1.8", "dep-2", 16),
                             changed)
 
     def test_a_server_draft_has_a_backend_identity_and_a_native_one_does_not(self):
-        profile = dict(paddle.OCR_PROFILE, pipelineVersion="v1.6", modelRevision="r")
+        profile = dict(paddle.OCR_PROFILE, pipelineVersion="v1.8", modelRevision="r")
         native = paddle.draft_identity(profile)
         served = paddle.draft_identity(dict(profile, vlBackend="sglang-server", backendIdentity={"name": "sglang-server"}))
         self.assertNotIn("backend", native)
@@ -64,12 +64,12 @@ class ServerBackendTests(unittest.TestCase):
         self.assertEqual(environment["JYUT_PADDLE_DEVICE"], "gpu:0")
         self.assertEqual((environment["JYUT_PADDLE_VL_BACKEND"], environment["JYUT_PADDLE_VL_SERVER_URL"],
                           environment["JYUT_PADDLE_VL_API_MODEL"], environment["JYUT_PADDLE_VL_CONCURRENCY"]),
-                         ("sglang-server", "http://127.0.0.1:31500/v1", "PaddleOCR-VL-1.6", "16"))
+                         ("sglang-server", "http://127.0.0.1:31500/v1", "PaddleOCR-VL-1.8", "16"))
         self.assertNotIn("JYUT_PADDLE_VL_BACKEND", paddle.worker_environment("gpu:0", self.weights))
 
     def test_the_attestation_catches_another_server_model_concurrency_or_device(self):
         loaded = {"vlBackend": "sglang-server", "vlServerUrl": "http://127.0.0.1:31500/v1/",
-                  "vlApiModel": "PaddleOCR-VL-1.6", "vlMaxConcurrency": 16, "layoutDevice": "gpu:0"}
+                  "vlApiModel": "PaddleOCR-VL-1.8", "vlMaxConcurrency": 16, "layoutDevice": "gpu:0"}
         self.assertIsNone(paddle.server_execution_problem(loaded, self.server))
         for key, value, words in (("vlServerUrl", "http://127.0.0.1:9/v1", "server URL"),
                                   ("vlApiModel", "other", "vlApiModel"),

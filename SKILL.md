@@ -112,7 +112,7 @@ description: 將歷史中文 PDF（或者掃描圖資料夾）忠實轉成 Markd
 
 1. 搵返 `BOOK`：`JYUT_OCR_WORK_ROOT` 入面 `page-manifest.json` 嘅 `"source_pdf"` 係嗰個 PDF。**唔好重跑 `survey_pdf.py`**：佢會重寫 manifest。
 2. 由上而下第一個啱嘅：有 `BOOK/finish/` → 第 5 步；有 `BOOK/proofread/` 或者 `book-profile.json` → 第 4 步；有 `BOOK/ocr-hunyuan/` 或者淨係 manifest → 第 2 步（照四.2 揀：有 `OCR_PHASE_RELEASE_CMD` 就一樣經五嘅交接前景跑同一條 `run_ocr_phase.py` command，唔好直接跑 `ocr_book.py`）。每個 script 都跳過已經封好嘅頁；A 套未答嘅 wave 照答。
-3. 舊版技能封好嘅頁同 OCR 底稿照收，唔重做（限未變嘅原生 Paddle／Hunyuan 輸入）：run report 標 `legacy`。Vision／MLX 要符合新版座標、版面同引擎身份封條；舊 Vision 原始座標唔當新版版面用。JSON 版面或者 backend 變咗會拒絕續用，照 ERROR 處理指定頁，唔自動覆蓋。
+3. 舊版技能封好嘅頁同 OCR 底稿照收，唔重做（限未變嘅原生 Paddle／Hunyuan 輸入）：run report 標 `legacy`。Vision／MLX 要符合新版座標、版面同引擎身份封條；舊 Vision 原始座標唔當新版版面用。JSON 版面或者 backend 變咗會拒絕續用，照 ERROR 處理指定頁，唔自動覆蓋。例外：Paddle 換咗 pipeline 版本（例如 1.6 升 1.8），舊版底稿會報 blocked。第 2 步未做完嘅書，將 `BOOK/ocr-paddle` 改名（例如 `ocr-paddle-v1.6`）再跑同一條 command，引擎 A 成本用新版重讀，引擎 B 嘅頁照用；已經去到第 3 步或者之後嘅書照續，唔使重讀。
 4. 第 4 步一開始 exit 2，`ERROR` 以 `resume with --no-…` 開頭：照嗰行加齊，之後呢本書每次都加；唔好 `--overwrite` 成本，唔好重跑 `book_profile.py`。
 5. 一批書（四〈幾個 PDF 一齊做〉）：`BATCH` 喺 `JYUT_OCR_WORK_ROOT` 嘅 `batches/` 入面；同一堆 PDF 再跑開批嗰條亦會認返同一個 `BATCH`，乜都唔重做。跟住直接跑逐輪嗰條（新 session 接手就第一次加 `--answerers-gone`：上一個 session 開嘅答題者已經冇咗）：佢講每本書去到邊；exit 4 就再開 OCR 嗰條。
 

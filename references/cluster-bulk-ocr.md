@@ -5,7 +5,7 @@
 ## 配方
 
 - **兩張 8×H200 節點**起跑（或者多節點 `cluster/slurm/fleet.sbatch` 供幾百頁同時校對）：
-  - **OCR 節點**（`cluster/slurm/ocr-node.sbatch` + `cluster/slurm/vl-server.sh`）：每張 H200 開 1 個 `sglang serve`（PaddleOCR-VL-1.6，**必帶 `--chat-template runtime/paddleocr-vl-server-chat-template.jinja`**）+ 1 個 `run_hunyuanocr.py` shared broker。兩者同卡共駐顯存安全（合計約 ~50 GB / 141 GB），GPU-hours 計入「OCR 層」。
+  - **OCR 節點**（`cluster/slurm/ocr-node.sbatch` + `cluster/slurm/vl-server.sh`）：每張 H200 開 1 個 `sglang serve`（PaddleOCR-VL-1.8，**必帶 `--chat-template runtime/paddleocr-vl-server-chat-template.jinja`**）+ 1 個 `run_hunyuanocr.py` shared broker。兩者同卡共駐顯存安全（合計約 ~50 GB / 141 GB，用 PaddleOCR-VL-1.6 量度），GPU-hours 計入「OCR 層」。
   - **校對 Fleet**（`cluster/slurm/fleet.sbatch` + `cluster/slurm/fleet-node.sh`）：多張 H200 分卡啟動 SGLang serve 校對視覺語言模型，將 `http://host:port` 寫入共享 `BACKENDS_FILE`。
   - **Central Router**（`cluster/fleet_router.py`）：單一 async 反向代理接晒所有 `proofread_pages.py`／`book_profile.py` 請求，按 least-inflight 分派、定期探測 `/v1/models`、回應未傳出前遇上游斷線自動重試另一台，並喺 `/status` 吐 JSON 健康指標。
 - **實測總規模（2026-11，1,433 冊走完整條大批管線／519,178 頁，連前期測試共 1,442 冊交付）**：
@@ -20,7 +20,7 @@
 
 ## 兩個 OCR 引擎
 
-- **Engine A（PaddleOCR-VL-1.6 via SGLang `--vl-backend sglang-server`）**：版面偵測留喺本機 GPU/CPU，block 識別經 `--chat-template runtime/paddleocr-vl-server-chat-template.jinja` 送 SGLang；2026-11 大批實測單節點每鐘可處理上萬頁。
+- **Engine A（PaddleOCR-VL-1.8 via SGLang `--vl-backend sglang-server`）**：版面偵測留喺本機 GPU/CPU，block 識別經 `--chat-template runtime/paddleocr-vl-server-chat-template.jinja` 送 SGLang；2026-11 用 PaddleOCR-VL-1.6 大批實測，單節點每鐘可處理上萬頁；1.8 未喺叢集量度過，大批跑之前先試一本。
 - **Engine B（HunyuanOCR via `llama-server` shared broker）**：每卡 1 個 `llama-server`，預設開 CUDA graphs；遇到混頁大小引致 CUDA graph 死鎖或中止，內建 stall watchdog（`OCR_HUNYUAN_STALL_TIMEOUT`，預設 600 秒）自動砍掉重開並加 `GGML_CUDA_DISABLE_GRAPHS=1`。
 - **可選單頁容錯**：`ocr_book.py --max-missing-engine-b 1` 連 `run_hunyuanocr_second_look.py --allow-missing-engine-b`，個別頁（1,433 冊入面得 7 冊出現過單頁缺引擎 B）唔再卡死成冊，轉入單引擎 fallback 並記 `engine-draft-missing` 疑點；預設仍係 `0`（嚴格全頁齊全）。
 

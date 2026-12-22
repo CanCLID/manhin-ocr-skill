@@ -27,7 +27,7 @@ set -euo pipefail
 PYTHON_BIN="${JYUT_OCR_PYTHON:-python3}"
 OCR_GPUS="${OCR_GPUS:-0,1,2,3,4,5,6,7}"
 VL_BASE_PORT="${VL_BASE_PORT:-31500}"
-VL_REVISION="${VL_REVISION:-sglang-paddleocr-vl-1.6-chat-template}"
+VL_REVISION="${VL_REVISION:-sglang-paddleocr-vl-1.8-chat-template}"
 
 IFS=',' read -r -a GPU_ARR <<< "${OCR_GPUS}"
 vl_urls=()

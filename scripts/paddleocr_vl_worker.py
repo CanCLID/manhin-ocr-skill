@@ -55,6 +55,16 @@ def strip_paddlex_img_tags(text: str) -> str:
     return PADDLEX_IMG_TAG_RE.sub("", cleaned)
 
 
+def strip_table_end_token(text: str) -> str:
+    """Remove the recogniser's end-of-answer token from a table block.
+
+    PaddleX 3.8 decodes table answers with their special tokens (it needs the cell
+    marks), so an answer that stops without a last row mark leaves ``</s>`` in the
+    block: escaped inside the last cell, or bare when the answer was no table.
+    """
+    return text.replace("&lt;/s&gt;", "").replace("</s>", "")
+
+
 def emit(channel: Any, payload: dict[str, Any]) -> None:
     channel.write(json.dumps(payload, ensure_ascii=False) + "\n")
     channel.flush()
@@ -188,6 +198,8 @@ def normalise_page(
             text = text.lstrip("\r\n")
         if isinstance(text, str):
             text = strip_paddlex_img_tags(text)
+            if block.get("block_label") == "table":
+                text = strip_table_end_token(text)
         order = _as_int(block.get("block_order"), default=-1)
         bbox = block.get("block_bbox")
         if not isinstance(text, str) or not text.strip():
@@ -362,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
             from paddleocr import PaddleOCRVL
 
             pipeline = PaddleOCRVL(
-                pipeline_version=os.environ.get("JYUT_PADDLE_PIPELINE_VERSION", "v1.6"),
+                pipeline_version=os.environ.get("JYUT_PADDLE_PIPELINE_VERSION", "v1.8"),
                 **options)
             execution = loaded_execution(pipeline, device)
     except Exception as error:  # noqa: BLE001 - reported to the parent verbatim

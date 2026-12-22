@@ -92,7 +92,7 @@ TEXT_AUTHORITY = "draft-only-not-text-authority"
 # Keep it in sync with the worker's settings.
 OCR_PROFILE: dict[str, Any] = {
     "engine": ENGINE,
-    "pipelineVersion": "v1.6",
+    "pipelineVersion": "v1.8",
     "recognitionLanguages": ["zh-Hant", "zh-Hans", "en"],
     "recognitionLevel": "vlm-end-to-end",
     "usesLanguageCorrection": False,
@@ -117,6 +117,8 @@ PIPELINE_MODELS: dict[str, tuple[tuple[str, tuple[str, ...]], tuple[str, tuple[s
              ("PP-DocLayoutV3", ("PP-DocLayoutV3",))),
     "v1.6": (("PaddleOCR-VL-1.6-0.9B", ("PaddleOCR-VL-1.6",)),
              ("PP-DocLayoutV3", ("PP-DocLayoutV3",))),
+    "v1.8": (("PaddleOCR-VL-1.8-0.9B", ("PaddleOCR-VL-1.8",)),
+             ("PP-DocLayoutV4", ("PP-DocLayoutV4",))),
 }
 WEIGHT_PATTERNS = ("*.safetensors", "*.pdiparams")
 WORKER_LOG_TAIL_LINES = 20
@@ -457,7 +459,7 @@ def worker_environment(device: str | None, weights: Mapping[str, Mapping[str, An
 class PaddleWorker:
     """One persistent PaddleOCR-VL process speaking the JSONL page protocol."""
 
-    def __init__(self, interpreter: str, worker_file: Path, pipeline_version: str = "v1.6",
+    def __init__(self, interpreter: str, worker_file: Path, pipeline_version: str = "v1.8",
                  lease_fds: tuple[int, ...] = (), *, device: str | None = None,
                  weights: Mapping[str, Mapping[str, Any]] | None = None,
                  log_path: Path | None = None,
@@ -997,15 +999,15 @@ def build_parser() -> argparse.ArgumentParser:
         dest="interpreter",
         help="interpreter that has PaddleOCR installed (or set PADDLEOCR_PYTHON)",
     )
-    parser.add_argument("--pipeline-version", default="v1.6")
+    parser.add_argument("--pipeline-version", default="v1.8")
     parser.add_argument("--vl-backend", choices=("native", MLX_BACKEND, *SERVER_BACKENDS),
                         default=os.environ.get("OCR_PADDLE_VL_BACKEND", "native"),
                         help="VL inference backend (or OCR_PADDLE_VL_BACKEND; default native); "
                              "sglang-server/vllm-server: an OpenAI-compatible server you run, at --vl-server-url")
     parser.add_argument("--vl-server-url", default=os.environ.get(SERVER_URL_ENV),
                         help=f"the VL server's OpenAI base URL, e.g. http://127.0.0.1:31500/v1 (or {SERVER_URL_ENV})")
-    parser.add_argument("--vl-server-model", default=os.environ.get(SERVER_MODEL_ENV, "PaddleOCR-VL-1.6"),
-                        help=f"the model name the VL server serves (or {SERVER_MODEL_ENV}; default PaddleOCR-VL-1.6)")
+    parser.add_argument("--vl-server-model", default=os.environ.get(SERVER_MODEL_ENV, "PaddleOCR-VL-1.8"),
+                        help=f"the model name the VL server serves (or {SERVER_MODEL_ENV}; default PaddleOCR-VL-1.8)")
     parser.add_argument("--vl-server-revision", default=os.environ.get(SERVER_REVISION_ENV),
                         help=f"caller-declared deployment revision of the VL server (or {SERVER_REVISION_ENV}); "
                              "change it after the server's weights or runtime change")

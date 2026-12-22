@@ -140,7 +140,7 @@ PaddleOCR-VL 嘅 GPU wheel 喺 Paddle 自己嘅 index，按 NVIDIA driver 同 co
 
 冇合適二進制（例如 driver 舊過 570.26）先用源碼建置同一個 commit：要 `git`、`cmake`、C++ 編譯器，CUDA 仲要 `nvcc`（喺 `/usr/local/cuda/bin` 但唔喺 `PATH` 亦搵得到）；macOS Metal 要 Command Line Tools 嘅 `clang`，唔使獨立嘅 `metal` 編譯器（llama.cpp 預設內嵌 shader）。換咗 runtime 之後，用舊 runtime 寫嘅新版 Hunyuan 底稿會報 blocked；冇 `draftIdentity` 嘅舊底稿照收（見 [local-ocr.md](local-ocr.md)）。
 
-**PaddleOCR-VL**：`paddlepaddle-gpu`（或 CPU 版 `paddlepaddle`）3.3.1、`paddleocr[doc-parser]` 3.7.0、`paddlex` 3.7.2，裝喺自己嘅 Python 3.12 環境（`PADDLEOCR_PYTHON`）。PyPI 嘅 wheel（`paddleocr`、`paddlex`、CPU 版 `paddlepaddle`）用 lock 入面嘅 SHA-256 核驗。Paddle 自己嘅 GPU index 冇公布 hash，lock 只記大小並標明 `trust-on-first-use`：第一次下載時安裝器將下載到嘅 SHA-256 記入 `setup-state.json` 嘅 `trustOnFirstUse`，之後再下載同一個 wheel 唔同就拒絕安裝。如果 Paddle 真係重新發佈咗，刪咗嗰條紀錄再重跑。其他依賴（numpy、opencv 等）用 `runtime/paddle-constraints.txt` 固定版本，每個 Paddle wheel 都用：佢由一個用得嘅 Paddle 環境生成（`runtime/make_paddle_constraints.py`），每個版本附 PyPI 公布嘅 SHA-256，用 uv 裝就逐個核對，唔啱就唔裝；冇 uv、用 pip 就淨係固定版本、唔核 hash（pip 一見到 hash 就要求每個 package 都有）。Paddle wheel 自己釘死版本嘅 package（CUDA 嘅 `nvidia-*` wheel、`cuda-python`、`opt-einsum`）同淨係佢哋先拉入嚟嘅（`cuda-bindings`、`cuda-pathfinder`）唔放入呢個共用檔，因為每個 CUDA 版本釘嘅版本唔同（例如 cu129 x86_64 要 `cuda-python==12.9.4`，cu130 要 13.0.3），放入去其他版本就裝唔到：cu130 x86_64 嘅 wheel 另外加 `runtime/paddle-constraints-cu130-x86_64.txt`（一樣附 hash）；cu129、cu126、cu118 嘅呢啲 package 用 Paddle wheel 自己釘嘅版本，唔核 hash。兩個檔都冇列嘅 package（某啲平台先要嘅）照舊由 PyPI 解析。已經符合 lock 嘅 Paddle 環境唔會因為呢啲檔重裝；檔案內容只記錄喺 setup 狀態，唔影響 setup 指紋。
+**PaddleOCR-VL**：`paddlepaddle-gpu`（或 CPU 版 `paddlepaddle`）3.3.1、`paddleocr[doc-parser]` 3.8.0、`paddlex` 3.8.0，裝喺自己嘅 Python 3.12 環境（`PADDLEOCR_PYTHON`）。PyPI 嘅 wheel（`paddleocr`、`paddlex`、CPU 版 `paddlepaddle`）用 lock 入面嘅 SHA-256 核驗。Paddle 自己嘅 GPU index 冇公布 hash，lock 只記大小並標明 `trust-on-first-use`：第一次下載時安裝器將下載到嘅 SHA-256 記入 `setup-state.json` 嘅 `trustOnFirstUse`，之後再下載同一個 wheel 唔同就拒絕安裝。如果 Paddle 真係重新發佈咗，刪咗嗰條紀錄再重跑。其他依賴（numpy、opencv 等）用 `runtime/paddle-constraints.txt` 固定版本，每個 Paddle wheel 都用：佢由一個用得嘅 Paddle 環境生成（`runtime/make_paddle_constraints.py`），每個版本附 PyPI 公布嘅 SHA-256，用 uv 裝就逐個核對，唔啱就唔裝；冇 uv、用 pip 就淨係固定版本、唔核 hash（pip 一見到 hash 就要求每個 package 都有）。Paddle wheel 自己釘死版本嘅 package（CUDA 嘅 `nvidia-*` wheel、`cuda-python`、`opt-einsum`）同淨係佢哋先拉入嚟嘅（`cuda-bindings`、`cuda-pathfinder`）唔放入呢個共用檔，因為每個 CUDA 版本釘嘅版本唔同（例如 cu129 x86_64 要 `cuda-python==12.9.4`，cu130 要 13.0.3），放入去其他版本就裝唔到：cu130 x86_64 嘅 wheel 另外加 `runtime/paddle-constraints-cu130-x86_64.txt`（一樣附 hash）；cu129、cu126、cu118 嘅呢啲 package 用 Paddle wheel 自己釘嘅版本，唔核 hash。兩個檔都冇列嘅 package（某啲平台先要嘅）照舊由 PyPI 解析。已經符合 lock 嘅 Paddle 環境唔會因為呢啲檔重裝；檔案內容只記錄喺 setup 狀態，唔影響 setup 指紋。
 
 **MLX 環境**另用 `runtime/mlx-requirements.txt` 固定全部套件版本同 wheel hash；呢個檔本身嘅 SHA-256 亦記喺 `runtime/ocr-lock.json`。uv 同 pip 都用 `--require-hashes` 安裝，唔會套用 Paddle 嘅「pip 只核版本」例外。`--check` 核對 Python 3.12、venv 隔離同全部固定套件版本；真正 Metal／模型載入留畀合成頁試跑。已配置嘅外部 MLX 環境只有完全符合先沿用，唔符合就另建受管理環境，唔改外部 venv。
 
@@ -148,8 +148,8 @@ PaddleOCR-VL 嘅 GPU wheel 喺 Paddle 自己嘅 index，按 NVIDIA driver 同 co
 
 | 模型 | Revision | 大小 |
 |---|---|---:|
-| `PaddlePaddle/PaddleOCR-VL-1.6` | `c5630abae1d940eafe0697512a0325494b02ab42` | 1,930,459,435 bytes（`model.safetensors` `85a479d5…`） |
-| `PaddlePaddle/PP-DocLayoutV3` | `7b48a7566925fa464281f930c58eee04fe2c862a` | 132,017,021 bytes（`inference.pdiparams` `70bd316b…`） |
+| `PaddlePaddle/PaddleOCR-VL-1.8` | `7ce6ff8e4aac449e61f6086641912161b09216ae` | 1,930,499,728 bytes（`model.safetensors` `f81de9c1…`） |
+| `PaddlePaddle/PP-DocLayoutV4` | `d77d29861881a39d6ca2585a586c34d8e0caffb1` | 136,856,915 bytes（`inference.pdiparams` `7d05848c…`） |
 
 安裝器預先下載到資料目錄 `paddle-models/`，再用 `PADDLE_VL_MODEL_DIR`、`PADDLE_LAYOUT_MODEL_DIR` 指畀 runner，所以 OCR 時唔會喺 GPU 隊列或者限時入面下載最新版。PaddleX 自己嘅 cache（`~/.paddlex/official_models`）入面核驗得到嘅檔案會 hard link（唔得就複製）過去，唔使再下載；cache 本身唔會改。
 
@@ -233,6 +233,13 @@ Fingerprint 計環境：引擎、各引擎實際裝置、Python 主次版本、`
 ## 升級、備份同復原
 
 技能位置調整時，更新本機入口而保留同一份根目錄內容。舊 plugin／marketplace 包裝已移除，唔再提供 plugin 安裝命令。已有 plugin cache 應按所用平台停用舊入口，避免同名技能重複載入。
+
+**更新技能之後要再跑一次安裝器**：`runtime/ocr-lock.json` 換咗引擎版本嘅更新（例如 PaddleOCR-VL 1.6 升 1.8），拉完新 code 要再跑 `./install.sh --env-only`（下載長過 shell 上限就照上面三步）。未跑之前 `--check` 報 `action-required`，Paddle 會拒絕開工（exit `2`），引擎 B 照讀，已讀嘅頁會保留。要留意：
+
+- 唔好喺有書讀緊嗰陣跑：安裝器會喺原位更新自己管理嘅 Paddle 環境。升級會重新下載 Paddle 嘅 wheel，要嘅空間同初次安裝差唔多。
+- 舊權重資料夾（`paddle-models/` 之下）同自己開嘅舊 Paddle 環境都唔會刪；新版行得穩先自己刪。
+- 引擎 A 用舊版讀到一半嘅書，照 `SKILL.md` 第八節第 3 點處理。
+- 自己開嘅 VL server（`sglang-server`、`vllm-server`）要用新權重資料夾重開，`--vl-server-model` 同 `--vl-server-revision` 一齊改；runner 查唔到 server 實際載入咗邊份權重。
 
 安裝器先備份被替換嘅目錄、檔案或外來連結，再變更入口；預設備份位置係 `~/.jyut-ocr-proofread-backups`，輸出會列 manifest。Skill symlink 同 adapter projection 會驗 hash、mode 同來源／目標重疊；漂移、未知格式或無法安全還原時停止，唔靜靜覆蓋。
 

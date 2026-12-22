@@ -2,7 +2,7 @@
 
 ## macOS 快速路線
 
-Apple Silicon macOS 14+ 安裝 `--engine hunyuan-paddle` 時，Paddle 預設由 CPU 做 PP-DocLayoutV3 版面分析，原裝、未量化嘅 PaddleOCR-VL-1.6 權重交獨立 `mlx-vlm==0.8.0` 服務用 Metal 識別。Linux 同舊環境直接調 runner 而冇新設定，仍然行 native。安裝器嘅 `--paddle-vl-backend auto|native|mlx-vlm-server` 記住要求；明確 `--device cpu` 或 `native` 唔會轉 MLX。
+Apple Silicon macOS 14+ 安裝 `--engine hunyuan-paddle` 時，Paddle 預設由 CPU 做 PP-DocLayoutV4 版面分析，原裝、未量化嘅 PaddleOCR-VL-1.8 權重交獨立 `mlx-vlm==0.8.0` 服務用 Metal 識別。Linux 同舊環境直接調 runner 而冇新設定，仍然行 native。安裝器嘅 `--paddle-vl-backend auto|native|mlx-vlm-server` 記住要求；明確 `--device cpu` 或 `native` 唔會轉 MLX。
 
 `JYUT_OCR_PADDLE_VL_BACKEND` 係安裝要求，`OCR_PADDLE_VL_BACKEND` 係實際後端。`PADDLEOCR_PYTHON` 負責版面 pipeline，`MLX_VLM_PYTHON` 係獨立 MLX venv（runner 可用 `--mlx-python` 覆蓋）。`OCR_PADDLE_DEVICE=cpu` 只講 Paddle 嗰邊，唔代表 MLX 用 CPU。直接執行可用 `run_paddleocr_vl.py --vl-backend mlx-vlm-server` 或 `--vl-backend native`。
 
@@ -34,7 +34,7 @@ Linux 上可以將 PaddleOCR-VL 嘅 VL 識別交畀一個你自己開嘅 OpenAI 
 
 - `--vl-backend sglang-server`（或 `vllm-server`，PaddleX 嘅名），即 `OCR_PADDLE_VL_BACKEND`；
 - `--vl-server-url`（`OCR_PADDLE_VL_SERVER_URL`）：伺服器嘅 OpenAI base URL，例如 `http://127.0.0.1:31500/v1`；
-- `--vl-server-model`（`OCR_PADDLE_VL_SERVER_MODEL`，預設 `PaddleOCR-VL-1.6`）：伺服器 serve 嘅模型名；
+- `--vl-server-model`（`OCR_PADDLE_VL_SERVER_MODEL`，預設 `PaddleOCR-VL-1.8`）：伺服器 serve 嘅模型名；
 - `--vl-server-revision`（`OCR_PADDLE_VL_SERVER_REVISION`，必填）：呼叫者聲明嘅部署版本，伺服器換權重或者 runtime 就要改；
 - `--vl-concurrency`（`OCR_PADDLE_VL_CONCURRENCY`，預設 16）：一頁有幾多個 block 同時送去伺服器。
 
@@ -44,9 +44,9 @@ Linux 上可以將 PaddleOCR-VL 嘅 VL 識別交畀一個你自己開嘅 OpenAI 
 
 ## 模型同裝置
 
-喺 skill 目錄執行 runner。Hunyuan 優先用安裝器已核實嘅 `llama-server`、GGUF 模型同 mmproj；Paddle 用裝好 Paddle（GPU 版 `paddlepaddle-gpu` 或者 CPU 版 `paddlepaddle`）同 `paddleocr` 嘅獨立 Python 環境，worker 要支援 `PaddleOCRVL(pipeline_version="v1.6", device=..., vl_rec_model_dir=..., layout_detection_model_dir=...)`。權重唔包喺 skill，亦唔因為上游模型卡更新就自動換版本。
+喺 skill 目錄執行 runner。Hunyuan 優先用安裝器已核實嘅 `llama-server`、GGUF 模型同 mmproj；Paddle 用裝好 Paddle（GPU 版 `paddlepaddle-gpu` 或者 CPU 版 `paddlepaddle`）同 `paddleocr` 嘅獨立 Python 環境，worker 要支援 `PaddleOCRVL(pipeline_version="v1.8", device=..., vl_rec_model_dir=..., layout_detection_model_dir=...)`。權重唔包喺 skill，亦唔因為上游模型卡更新就自動換版本。
 
-Paddle runner 唔會畀 PaddleX 第一次用先下載權重：嗰陣下載會喺 GPU 隊列同 worker 600 秒啟動限時入面進行，網慢就永遠下載唔完；GPU 交接嗰陣仲會白白停咗本地模型。權重由兩個本機資料夾讀：`PADDLE_VL_MODEL_DIR`（`--vl-model-dir`）同 `PADDLE_LAYOUT_MODEL_DIR`（`--layout-model-dir`），即係安裝器下載、核驗好再寫入 `env.sh` 嘅固定版本；冇設定就用 PaddleX 自己快取（`PADDLE_PDX_CACHE_HOME`，預設 `~/.paddlex`）入面已經有嘅一份。資料夾唔存在、`inference.yml` 寫嘅唔係該 pipeline 版本嘅模型，或者冇權重檔，runner 喺排隊之前就 exit `2`，叫你跑安裝器（`./install.sh`）再載入 `env.sh`；全書已經 current 嘅續跑唔使權重。有本機資料夾，worker 亦跳過 PaddleX 對模型網站嘅連線檢查。現有安裝用另一個相容 pipeline 時，明確傳 `--pipeline-version`，連埋嗰個版本嘅模型資料夾：v1.6／v1.5 用 PaddleOCR-VL-1.6／1.5 同 PP-DocLayoutV3，v1 用 PaddleOCR-VL 同 PP-DocLayoutV2。更換權重後更新 `--model-revision`／`PADDLEOCR_MODEL_REVISION`，令舊底稿唔會被錯當成同一模型嘅 current output；呢個 revision 只係自訂標籤，唔等於權重 hash。
+Paddle runner 唔會畀 PaddleX 第一次用先下載權重：嗰陣下載會喺 GPU 隊列同 worker 600 秒啟動限時入面進行，網慢就永遠下載唔完；GPU 交接嗰陣仲會白白停咗本地模型。權重由兩個本機資料夾讀：`PADDLE_VL_MODEL_DIR`（`--vl-model-dir`）同 `PADDLE_LAYOUT_MODEL_DIR`（`--layout-model-dir`），即係安裝器下載、核驗好再寫入 `env.sh` 嘅固定版本；冇設定就用 PaddleX 自己快取（`PADDLE_PDX_CACHE_HOME`，預設 `~/.paddlex`）入面已經有嘅一份。資料夾唔存在、`inference.yml` 寫嘅唔係該 pipeline 版本嘅模型，或者冇權重檔，runner 喺排隊之前就 exit `2`，叫你跑安裝器（`./install.sh`）再載入 `env.sh`；全書已經 current 嘅續跑唔使權重。有本機資料夾，worker 亦跳過 PaddleX 對模型網站嘅連線檢查。現有安裝用另一個相容 pipeline 時，明確傳 `--pipeline-version`，連埋嗰個版本嘅模型資料夾：預設 v1.8 用 PaddleOCR-VL-1.8 同 PP-DocLayoutV4；舊 v1.6／v1.5 用 PaddleOCR-VL-1.6／1.5 同 PP-DocLayoutV3，v1 用 PaddleOCR-VL 同 PP-DocLayoutV2。更換權重後更新 `--model-revision`／`PADDLEOCR_MODEL_REVISION`，令舊底稿唔會被錯當成同一模型嘅 current output；呢個 revision 只係自訂標籤，唔等於權重 hash。
 
 可以沿用已核實嘅 `${XDG_CONFIG_HOME:-$HOME/.config}/jyut-ocr/env.sh` 路徑同並行設定，或者傳 CLI 參數；唔覆寫整份機器設定。已有呢份設定時，各 session 啟動前都載入同一份，連 `OCR_HUNYUAN_DEVICE`／`OCR_HUNYUAN_MODE`／`OCR_HUNYUAN_SLOTS` 一併沿用，唔只抄模型路徑而另揀 slots，否則會分成不同批次。唔好將 venv Python symlink resolve 成系統 Python。
 

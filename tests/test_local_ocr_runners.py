@@ -192,8 +192,8 @@ class LocalOCRTestBase(unittest.TestCase):
         self.package = package
         # The installer's pinned weight folders (PADDLE_*_MODEL_DIR); PaddleX's
         # own cache is an empty folder unless a test fills it.
-        self.vl_dir = self.model_folder('PaddleOCR-VL-1.6', 'PaddleOCR-VL-1.6-0.9B', 'model.safetensors')
-        self.layout_dir = self.model_folder('PP-DocLayoutV3', 'PP-DocLayoutV3', 'inference.pdiparams')
+        self.vl_dir = self.model_folder('PaddleOCR-VL-1.8', 'PaddleOCR-VL-1.8-0.9B', 'model.safetensors')
+        self.layout_dir = self.model_folder('PP-DocLayoutV4', 'PP-DocLayoutV4', 'inference.pdiparams')
         self.env['PADDLE_VL_MODEL_DIR'] = str(self.vl_dir)
         self.env['PADDLE_LAYOUT_MODEL_DIR'] = str(self.layout_dir)
         self.env['PADDLE_PDX_CACHE_HOME'] = str(self.base / 'paddlex-cache')
@@ -475,7 +475,7 @@ class LocalOCRCLITest(LocalOCRTestBase):
         result, report = self.run_cli('paddle', ['--pages', '1,3'])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(report['counts']['completed'], 2)
-        self.assertEqual(self.events(), ['started:v1.6', 'page:1', 'page:3', 'stopped'])
+        self.assertEqual(self.events(), ['started:v1.8', 'page:1', 'page:3', 'stopped'])
         record = self.record()
         raw_blocks = record['rawResult']['parsing_res_list']
         self.assertEqual(raw_blocks[0]['block_content'], '  輙與弑\n')
@@ -495,7 +495,7 @@ class LocalOCRCLITest(LocalOCRTestBase):
         result, report = self.run_cli('paddle')
         self.assertEqual(result.returncode, 1)
         self.assertEqual(report['counts']['blocked'], 3)
-        self.assertEqual(self.events().count('started:v1.6'), 1)
+        self.assertEqual(self.events().count('started:v1.8'), 1)
         result, report = self.run_cli('paddle', ['--overwrite'])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(report['counts']['completed'], 3)
@@ -513,13 +513,15 @@ class LocalOCRCLITest(LocalOCRTestBase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(report['counts']['skippedCurrent'], 1)
         self.assertEqual(self.record()['ocrProfile']['packageVersions']['paddleocr'], 'offline-v1')
-        # v1.5 loads its own VL model: the 1.6 folder is refused before loading.
+        # v1.5 loads its own VL model: the default 1.8 folder is refused before loading.
         result, _ = self.run_cli('paddle', ['--pages', '1', '--overwrite', '--pipeline-version', 'v1.5'])
         self.assertEqual(result.returncode, 2)
         self.assertIn('not PaddleOCR-VL-1.5-0.9B', result.stderr)
         vl15 = self.model_folder('PaddleOCR-VL-1.5', 'PaddleOCR-VL-1.5-0.9B', 'model.safetensors')
+        layout3 = self.model_folder('PP-DocLayoutV3', 'PP-DocLayoutV3', 'inference.pdiparams')
         result, report = self.run_cli('paddle', ['--pages', '1', '--overwrite', '--pipeline-version', 'v1.5',
-                                                '--vl-model-dir', str(vl15)])
+                                                '--vl-model-dir', str(vl15),
+                                                '--layout-model-dir', str(layout3)])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.record()['rawResult']['pipeline'], 'v1.5')
 
@@ -655,11 +657,11 @@ class GPUQueueRunnerTest(LocalOCRTestBase):
         self.wait_event('A:page:1')
         second = self.launch('paddle', 'B')
         self.wait_tickets(2)
-        self.assertNotIn('B:started:v1.6', self.events())
+        self.assertNotIn('B:started:v1.8', self.events())
         self.release('A')
         self.finish(first)
         self.finish(second)
-        self.assertLess(self.events().index('A:stopped'), self.events().index('B:started:v1.6'))
+        self.assertLess(self.events().index('A:stopped'), self.events().index('B:started:v1.8'))
 
     def test_paddle_with_a_resource_of_its_own_runs_beside_hunyuan(self):
         # OCR_PADDLE_GPU_RESOURCE (a card with room for both, an H200 on M1): Paddle queues on
@@ -741,7 +743,7 @@ class GPUQueueRunnerTest(LocalOCRTestBase):
         first.communicate(timeout=5)
         self.assertNotEqual(first.returncode, 0)
         self.finish(second)
-        self.assertLess(self.events().index('A:stopped'), self.events().index('B:started:v1.6'))
+        self.assertLess(self.events().index('A:stopped'), self.events().index('B:started:v1.8'))
 
     @unittest.skipUnless(sys.platform.startswith('linux'), 'parent-death signals are Linux-only')
     def test_owner_sigkill_does_not_leave_gpu_child_or_stale_queue_lock(self):

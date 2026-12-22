@@ -118,7 +118,7 @@ class PaddleDeviceTest(LocalOCRTestBase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('pipeline load refused: gpu:0 is configured, but Paddle sees 0',
                       report['pages'][0]['error'])
-        self.assertNotIn('started:v1.6', self.events())
+        self.assertNotIn('started:v1.8', self.events())
         self.assertFalse((self.output / 'page-0001.json').exists())
 
     def test_silent_cpu_fallback_after_load_fails_closed(self):
@@ -129,7 +129,7 @@ class PaddleDeviceTest(LocalOCRTestBase):
         self.assertEqual(report['counts']['failed'], 2)
         self.assertIn('refusing a silent device fallback', report['pages'][0]['error'])
         self.assertEqual(report['execution']['vlDevice'], 'cpu')
-        self.assertEqual(self.events(), ['started:v1.6', 'stopped'])
+        self.assertEqual(self.events(), ['started:v1.8', 'stopped'])
         self.assertFalse((self.output / 'page-0001.json').exists())
 
     def test_device_spelling(self):
@@ -156,14 +156,14 @@ class PaddleWeightsTest(LocalOCRTestBase):
         self.assertEqual(loaded['env']['PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK'], 'True')
         weights = report['execution']['weights']
         self.assertEqual((weights['vl']['source'], weights['layout']['model']),
-                         ('configured', 'PP-DocLayoutV3'))
+                         ('configured', 'PP-DocLayoutV4'))
 
     def test_missing_weights_fail_fast_and_point_to_the_installer(self):
         env = dict(self.env)
         env.pop('PADDLE_VL_MODEL_DIR')
         result, report = self.run_cli('paddle', ['--pages', '1'], env=env)
         self.assertEqual(result.returncode, 2)
-        self.assertIn('PaddleOCR-VL-1.6-0.9B weights are not installed', result.stderr)
+        self.assertIn('PaddleOCR-VL-1.8-0.9B weights are not installed', result.stderr)
         self.assertIn('./install.sh', result.stderr)
         self.assertIn('PADDLE_VL_MODEL_DIR', result.stderr)
         self.assertIsNone(report)
@@ -173,8 +173,8 @@ class PaddleWeightsTest(LocalOCRTestBase):
     def test_a_configured_folder_must_hold_its_model_and_weights(self):
         empty = self.base / 'empty-layout'
         empty.mkdir()
-        (empty / 'inference.yml').write_text('Global:\n  model_name: PP-DocLayoutV3\n')
-        cases = ((['--vl-model-dir', str(self.layout_dir)], 'holds PP-DocLayoutV3, not PaddleOCR-VL-1.6-0.9B'),
+        (empty / 'inference.yml').write_text('Global:\n  model_name: PP-DocLayoutV4\n')
+        cases = ((['--vl-model-dir', str(self.layout_dir)], 'holds PP-DocLayoutV4, not PaddleOCR-VL-1.8-0.9B'),
                  (['--layout-model-dir', str(empty)], 'has no weights file'),
                  (['--layout-model-dir', str(self.base / 'nowhere')], 'is not a folder'))
         for extra, message in cases:
@@ -186,8 +186,8 @@ class PaddleWeightsTest(LocalOCRTestBase):
 
     def test_paddlex_cache_is_used_when_no_folder_is_configured(self):
         cache = self.base / 'paddlex-cache' / 'official_models'
-        vl = self.model_folder('PaddleOCR-VL-1.6', 'PaddleOCR-VL-1.6-0.9B', 'model.safetensors', root=cache)
-        layout = self.model_folder('PP-DocLayoutV3', 'PP-DocLayoutV3', 'inference.pdiparams', root=cache)
+        vl = self.model_folder('PaddleOCR-VL-1.8', 'PaddleOCR-VL-1.8-0.9B', 'model.safetensors', root=cache)
+        layout = self.model_folder('PP-DocLayoutV4', 'PP-DocLayoutV4', 'inference.pdiparams', root=cache)
         env = dict(self.env)
         env.pop('PADDLE_VL_MODEL_DIR')
         env.pop('PADDLE_LAYOUT_MODEL_DIR')

@@ -253,8 +253,8 @@ class HandoverBase(unittest.TestCase):
         (dist / 'METADATA').write_text('Metadata-Version: 2.1\nName: paddlepaddle-gpu\nVersion: 3.3.1\n')
         weights = {}
         for key, name, model_name, file in (
-                ('PADDLE_VL_MODEL_DIR', 'PaddleOCR-VL-1.6', 'PaddleOCR-VL-1.6-0.9B', 'model.safetensors'),
-                ('PADDLE_LAYOUT_MODEL_DIR', 'PP-DocLayoutV3', 'PP-DocLayoutV3', 'inference.pdiparams')):
+                ('PADDLE_VL_MODEL_DIR', 'PaddleOCR-VL-1.8', 'PaddleOCR-VL-1.8-0.9B', 'model.safetensors'),
+                ('PADDLE_LAYOUT_MODEL_DIR', 'PP-DocLayoutV4', 'PP-DocLayoutV4', 'inference.pdiparams')):
             folder = self.base / 'paddle-models' / name
             folder.mkdir(parents=True)
             (folder / 'inference.yml').write_text(f'Global:\n  model_name: {model_name}\n')

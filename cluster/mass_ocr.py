@@ -181,7 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ocr-gpus", default="", help="comma-separated GPU IDs for OCR, or '' for proofread-only")
     p.add_argument("--vl-urls", default="", help="comma-separated PaddleOCR-VL SGLang/vLLM OpenAI base URLs")
     p.add_argument("--vl-revision", default=os.environ.get("OCR_PADDLE_VL_SERVER_REVISION", ""))
-    p.add_argument("--vl-model", default=os.environ.get("OCR_PADDLE_VL_SERVER_MODEL", "PaddleOCR-VL-1.6"))
+    p.add_argument("--vl-model", default=os.environ.get("OCR_PADDLE_VL_SERVER_MODEL", "PaddleOCR-VL-1.8"))
     p.add_argument("--vl-concurrency", type=int, default=16)
     p.add_argument("--proof-endpoint", default=os.environ.get("PROOFREAD_ENDPOINT", ""))
     p.add_argument("--proof-model", default=os.environ.get("PROOFREAD_MODEL", ""))

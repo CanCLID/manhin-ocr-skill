@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # vl-server.sh GPU PORT [extra server flags...]
-# Serve PaddleOCR-VL-1.6 (pinned weights) via SGLang with the skill's required chat template.
+# Serve PaddleOCR-VL-1.8 (pinned weights) via SGLang with the skill's required chat template.
 #
 # Required env vars:
 #   JYUT_SKILL_DIR      Path to jyut-ocr-proofread repo (containing runtime/paddleocr-vl-server-chat-template.jinja)
-#   PADDLE_VL_MODEL_DIR Path to local pinned PaddleOCR-VL-1.6 weights directory
+#   PADDLE_VL_MODEL_DIR Path to local pinned PaddleOCR-VL-1.8 weights directory
 # Optional env vars:
-#   VL_SERVED_MODEL     OpenAI served model name (default: PaddleOCR-VL-1.6)
+#   VL_SERVED_MODEL     OpenAI served model name (default: PaddleOCR-VL-1.8)
 #   VL_CACHE_ROOT       Per-GPU Triton/XDG cache directory root (default: /tmp/$USER-vl-cache)
 
 set -euo pipefail
@@ -19,7 +19,7 @@ shift 2
 : "${PADDLE_VL_MODEL_DIR:?set PADDLE_VL_MODEL_DIR}"
 
 CHAT_TEMPLATE="${JYUT_SKILL_DIR}/runtime/paddleocr-vl-server-chat-template.jinja"
-SERVED_MODEL="${VL_SERVED_MODEL:-PaddleOCR-VL-1.6}"
+SERVED_MODEL="${VL_SERVED_MODEL:-PaddleOCR-VL-1.8}"
 CACHE_ROOT="${VL_CACHE_ROOT:-/tmp/${USER:-user}-vl-cache}"
 
 if [ -e /usr/local/cuda/compat/libcuda.so.1 ]; then

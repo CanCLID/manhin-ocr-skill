@@ -45,6 +45,8 @@ OLDER_PADDLE_PROFILE = {
     'boundingBoxConvention': 'normalised-xywh-top-left-origin',
     'confidenceMeaning': 'layout-detector-block-score-not-glyph-confidence',
 }
+# The same record from a runner of the current pipeline: what legacy matching accepts.
+LEGACY_PADDLE_PROFILE = dict(OLDER_PADDLE_PROFILE, pipelineVersion=paddle.OCR_PROFILE['pipelineVersion'])
 
 
 def sha(data: bytes) -> str:
@@ -95,7 +97,7 @@ class DraftIdentityTestBase(LocalOCRTestBase):
     def render_sha(self, page: int) -> str:
         return sha((self.renders / f'page-{page:04d}.png').read_bytes())
 
-    def write_older_paddle(self, page: int, profile=OLDER_PADDLE_PROFILE) -> bytes:
+    def write_older_paddle(self, page: int, profile=LEGACY_PADDLE_PROFILE) -> bytes:
         lines = [{'text': text, 'confidence': 0.9, 'boundingBox': [0.1, 0.1 + 0.2 * k, 0.8, 0.15],
                   'blockLabel': 'text', 'blockOrder': k} for k, text in enumerate(TEXT_LINES)]
         text_bytes = paddle.text_from_lines(lines)
@@ -166,7 +168,7 @@ class LegacyDraftTest(DraftIdentityTestBase):
 
     def test_older_drafts_with_other_settings_are_still_rejected(self):
         self.older_book(look_share=0.5)
-        self.write_older_paddle(1, dict(OLDER_PADDLE_PROFILE, pipelineVersion='v1.5'))
+        self.write_older_paddle(1, OLDER_PADDLE_PROFILE)
         self.write_older_hunyuan(1, dict(OLDER_HUNYUAN_PROFILE, prompt='another prompt'))
         result, report = self.run_paddle()
         self.assertEqual(result.returncode, 1)
@@ -194,7 +196,20 @@ class LegacyDraftTest(DraftIdentityTestBase):
                          hy.legacy_profile_hashes(dict(profile, prompt='changed')))
         self.assertEqual(paddle.legacy_profile_hash(dict(paddle.OCR_PROFILE, packageVersions={},
                                                          modelRevision='r')),
-                         paddle.profile_sha256(OLDER_PADDLE_PROFILE))
+                         paddle.profile_sha256(LEGACY_PADDLE_PROFILE))
+        self.assertNotEqual(paddle.profile_sha256(LEGACY_PADDLE_PROFILE), paddle.profile_sha256(OLDER_PADDLE_PROFILE))
+
+    def test_drafts_of_an_older_paddle_pipeline_are_blocked_and_kept(self):
+        # A book half read before an engine upgrade (SKILL.md 八): never relabelled, never replaced unasked.
+        for page in range(1, 4):
+            self.write_older_paddle(page, OLDER_PADDLE_PROFILE)
+        before = self.snapshot()
+        result, report = self.run_paddle()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual([page['status'] for page in report['pages']], ['blocked'] * 3)
+        self.assertEqual((report['counts']['legacy'], report['counts']['skippedCurrent']), (0, 0))
+        self.assertEqual(self.events(), [])  # no model process was started
+        self.assertEqual(self.snapshot(), before)
 
     def test_new_draft_without_raw_reply_is_rejected(self):
         self.run_hunyuan(['--pages', '1'])

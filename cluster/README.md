@@ -10,7 +10,7 @@ purely via CLI arguments and environment variables (zero site-specific paths).
    - Dedicated GPU nodes serve the proofreading VLM via OpenAI-compatible HTTP endpoints and append their `http://host:port` URLs to `BACKENDS_FILE`.
    - `fleet_router.py` exposes one proxy endpoint with least-inflight load balancing, background `/v1/models` health probes, dynamic `backends-file` reload, pre-response retry failover on upstream errors, and a JSON `/status` monitor endpoint.
 2. **OCR + Proofread Workers (`cluster/mass_ocr.py`, `cluster/slurm/ocr-node.sbatch`, `vl-server.sh`)**
-   - `vl-server.sh` launches local PaddleOCR-VL-1.6 SGLang workers with the required `runtime/paddleocr-vl-server-chat-template.jinja`.
+   - `vl-server.sh` launches local PaddleOCR-VL-1.8 SGLang workers with the required `runtime/paddleocr-vl-server-chat-template.jinja`.
    - `mass_ocr.py` coordinates `survey_pdf.py` (`--dpi auto`), `ocr_book.py` (`--max-missing-engine-b`), `book_profile.py`, `proofread_pages.py`, and `finish_book.py`.
 3. **Production Safeguards Built Into `mass_ocr.py`**
    - **Per-book lock (`.book.lock`)**: Non-blocking `fcntl.flock` skips books currently held by another node or retry pass.

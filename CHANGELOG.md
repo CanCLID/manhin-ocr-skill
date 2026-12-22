@@ -1,5 +1,23 @@
 # 更新摘要
 
+## Unreleased — 引擎 A 升級：PaddleOCR-VL 1.6 → 1.8、PP-DocLayoutV3 → V4（`paddleocr` 3.8.0、`paddlex` 3.8.0）
+
+- 版本：`runtime/ocr-lock.json` 固定 `PaddlePaddle/PaddleOCR-VL-1.8@7ce6ff8e`、`PaddlePaddle/PP-DocLayoutV4@d77d2986`，`paddlepaddle` 照舊 3.3.1；`runtime/paddle-constraints.txt` 重新產生，每個版本嘅 hash 同 PyPI 對過。Runner 同 worker 預設 `v1.8`，舊版本仍然可以用 `--pipeline-version` 指定（要有嗰版權重）。版面標籤同 V3 一樣。1.8 新加嘅文件後處理只喺多頁重組先載入模型，worker 逐頁讀唔會觸發，所以唔會自己下載。
+- **已經裝咗嘅機器要再跑一次 `./install.sh --env-only`**；未跑之前 Paddle 拒絕開工。舊環境同舊權重唔會刪。步驟同要留意嘅位見 `references/install.md`〈升級、備份同復原〉。
+- **用 1.6 讀到一半嘅書**：舊底稿會報 blocked，唔會靜靜混埋兩個版本。將 `BOOK/ocr-paddle` 改名再跑同一條 command，引擎 A 成本重讀，引擎 B 照用（`SKILL.md` 第八節第 3 點）。OCR 已經做完嘅書照續。
+- `scripts/paddleocr_vl_worker.py`：PaddleX 3.8 解碼表格會保留特殊 token，模型冇寫最後一個換行記號就停嘅話，`</s>` 會留喺最後一格；而家喺表格 block 剪走，淨得呢個記號嘅表當冇字嘅區域。讀 `paddlex` 原始碼搵到，實測 58 張表未見過。
+- `cluster/slurm/ocr-node.sbatch` 嘅 `VL_REVISION` 跟住改做 1.8；`references/cluster-bulk-ocr.md` 講明之前嘅吞吐同顯存係用 1.6 量度。
+- 實測（一張 32 GB 卡，兩冊民國鉛印直排書共 143 頁，同逐頁對圖校正過嘅正文比漢字，異體字當同一個字）：
+
+  | 書 | 逐頁錯字率中位數 1.6 → 1.8 | 漏字 1.6 → 1.8 | 失控重複嘅頁 1.6 → 1.8 | 好咗／差咗嘅頁 |
+  |---|---|---|---|---|
+  | 普通直排，77 頁 | 7.46% → 5.77% | 4.35% → 1.53% | 1 → 2 | 60／11 |
+  | 直排表多，66 頁 | 69.87% → 61.82% | 32.32% → 10.12% | 8 → 2 | 37／25 |
+
+  錯字率計埋讀序，所以直排表嗰冊特別高。「失控」指讀出嘅漢字多過正文 1.6 倍再加 40 個。1.6 喺第二冊失控嘅 8 頁，1.8 全部讀返正常長度；但有 3 頁淨係 1.8 失控，照舊靠引擎 B 同校對兜底。速度冇得直接比：1.6 嗰次開咗一個 worker，1.8 開咗兩個。
+- 未實測：CPU、Apple Silicon（MLX）、SGLang／vLLM 用 1.8；淨係對過設定、chat template 同權重結構同 1.6 相容。
+- 測試：`tests/check_worker_regions.py`（表格記號）、`tests/test_draft_identity.py`（1.6 底稿 blocked、原檔唔郁、唔開模型）；其餘測試跟新版本改。
+
 ## Unreleased — 翻轉本（後半倒讀）會認出：倒讀嗰段唔駁句，疑問清單同 `WARNING` 講明
 
 - 背景：兩種文字合訂嘅翻轉本，後半由封底讀起，PDF 頁次啱啱倒轉。機校稿照 PDF 排，修書又會將上一頁尾同下一頁頭駁成一句；精校嗰陣一本嘅英文部分約 25,000 字次序全錯，事前冇任何提示。

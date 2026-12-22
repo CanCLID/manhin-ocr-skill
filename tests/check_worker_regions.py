@@ -112,9 +112,30 @@ def check_paddlex_img_tags_stripped() -> None:
     print("normalise_page: strips PaddleX <img src=\"imgs/img_in_...\"> tags cleanly")
 
 
+def check_table_end_token_stripped() -> None:
+    def block(content: str, label: str = "table") -> dict:
+        return {"block_label": label, "block_content": content, "block_bbox": [100, 100, 900, 900], "block_order": 1}
+
+    def page(*blocks: dict) -> tuple:
+        return worker.normalise_page({"width": 1000, "height": 2000, "parsing_res_list": list(blocks)})[:2]
+
+    # In the last cell (escaped by PaddleX), after plain text, and as the whole answer.
+    lines, regions = page(block("<table><tr><td>甲</td><td>丁&lt;/s&gt;</td></tr></table>"))
+    assert lines[0]["text"] == "<table><tr><td>甲</td><td>丁</td></tr></table>" and not regions, (lines, regions)
+    lines, regions = page(block("廣東省立編印局</s>"))
+    assert lines[0]["text"] == "廣東省立編印局" and not regions, (lines, regions)
+    lines, regions = page(block("</s>"))
+    assert not lines and [r["blockLabel"] for r in regions] == ["table"], (lines, regions)
+    # Other blocks are decoded without special tokens: what they hold was printed.
+    lines, _ = page(block("印出嘅</s>", "text"))
+    assert lines[0]["text"] == "印出嘅</s>", lines
+    print("normalise_page: the end-of-answer token leaves table blocks only")
+
+
 if __name__ == "__main__":
     check_regions_kept()
     check_lines_unchanged()
     check_record_contract()
     check_paddlex_img_tags_stripped()
+    check_table_end_token_stripped()
     print("all worker-region checks passed")
