@@ -1264,6 +1264,7 @@ KINDS: dict[str, tuple[str, str]] = {
     "table-orientation-turned": ("tables", "結構步自己寫嘅表，淨係憑引擎 B 嘅讀法轉咗方向（引擎 B 逐條橫行讀直排表都會咁數），要對圖核有冇轉錯"),
     "table-note-marker-unverified": ("tables", "表格格仔入面嘅註號係引擎 A 讀嘅，冇核過（大過二十嘅圈碼成日讀錯）"),
     "table-rebuild-refused": ("tables", "表重建唔收"),
+    "names-read-across": ("tables", "直排名單似係橫住讀咗（連續一串姓氏）：姓名、職務可能配錯人，要逐個人對圖"),
     "table-not-built": ("tables", "引擎讀到表格，但結構步問咗兩次都冇寫成表：表入面嘅數字唔喺頁上面，要對圖補"),
     "table-rebuilt-unvouched": ("tables", "重建嘅表冇第二個讀法證實"),
     "cell-direction-undecided": ("tables", "表格一格字嘅讀向定唔到"),
@@ -1642,6 +1643,7 @@ FIRST_CHECKS = {
     "engine-draft-missing": "缺一個引擎嘅底稿",
     "formatter-rejected": "格式化步驟被拒，用咗退返嘅版本",
     "structure-rejected": "結構步驟被拒，用咗退返嘅版本",
+    "names-read-across": "直排名單橫住讀咗：姓名、職務可能配錯人",
 }
 # A page phase 3 took whole from one engine, the two readings' order not
 # matching (proofread_pages: merge-order-conflict): no doubt says so.

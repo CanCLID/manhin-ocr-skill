@@ -1,5 +1,18 @@
 # 更新摘要
 
+## Unreleased — 直排名單橫住讀咗會認出：交去重建表，讀序衝突頁都問；重建唔到就留疑點
+
+- 背景：直排名單每人一直行，引擎橫住讀就會先讀晒所有人個姓，再讀第二個字，姓名、機關、職務配錯人。字一個都冇錯，所以字數、重複、字元守門全部睇唔到。兩種情況以前冇嘢會問：兩個引擎讀錯得一樣（`nominate_tables` 靠兩份次序唔同先提名）；名單佔咗大半頁，成頁變咗讀序衝突（嗰種頁由頭到尾唔提名）。
+- `scripts/jyut_ocr/proofread/names.py`（新）：記號係連續一串姓氏，六個或以上，或者兩串五個，每串最少四個唔同姓。量過 806,000 字（標準答案、歷次提交、技能文件、一次校正嘅工作紀錄）：五個或以上嘅得三處，兩處係亂咗嘅名單，一處係散文列舉五個姓（得五個，唔會中）。
+- `scripts/jyut_ocr/proofread/pipeline.py`：
+  - 有記號嘅 block 當漏咗嘅表，照行原本嘅重建（對圖問，字元鎖照舊，模型可以答唔係表格）；讀序衝突頁跟引擎 A 都會問。
+  - 讀序衝突頁，偏好嗰個引擎橫住讀而另一個冇，就用另一個（`merge-order-conflict-fell-back-read-across`）；兩個都係，就用有版面嘅引擎 A，等佢可以重建。
+  - 重建名單轉方向嗰陣，印刷方向由頁面其他 block 定，冇就當直排：名單個框成日闊過高，唔係橫排嘅證據。
+- 新疑點 `names-read-across`：寫好嘅頁仲有記號就留低，`finish_book.py` 排入要先核嗰批，要逐個人對圖。
+- 捉唔到：先讀完成串姓名、再讀成串職務嘅亂法冇呢個記號；罕見姓多嘅短名單都可能唔夠六個。
+- 未實測：完整評測同真引擎未跑過（要 GPU）；未跑之前唔應該合併。用另一個 OCR 讀一頁評測集以外嘅直排名單，真係出咗橫讀，記號認到。
+- 測試：`tests/test_names_read_across.py`（十三項，人名係作出嚟嘅；拆走 pipeline 嘅改動，七項成頁測試會失敗）。
+
 ## Unreleased — 引擎 A 升級：PaddleOCR-VL 1.6 → 1.8、PP-DocLayoutV3 → V4（`paddleocr` 3.8.0、`paddlex` 3.8.0）
 
 - 版本：`runtime/ocr-lock.json` 固定 `PaddlePaddle/PaddleOCR-VL-1.8@7ce6ff8e`、`PaddlePaddle/PP-DocLayoutV4@d77d2986`，`paddlepaddle` 照舊 3.3.1；`runtime/paddle-constraints.txt` 重新產生，每個版本嘅 hash 同 PyPI 對過。Runner 同 worker 預設 `v1.8`，舊版本仍然可以用 `--pipeline-version` 指定（要有嗰版權重）。版面標籤同 V3 一樣。1.8 新加嘅文件後處理只喺多頁重組先載入模型，worker 逐頁讀唔會觸發，所以唔會自己下載。

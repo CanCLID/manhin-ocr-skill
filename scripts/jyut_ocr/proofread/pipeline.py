@@ -93,6 +93,9 @@ from jyut_ocr.proofread.table_rebuild import (  # noqa: E402
     rebuild_lock, rebuild_region, rebuild_table, rebuilt_edges, region_witness, settle_by_union,
     unread_crop, unread_spot, unwritten_readings, window_merge,
 )
+from jyut_ocr.proofread.names import (  # noqa: E402
+    merge_nominations, names_across_doubt, nominate_name_lists, upright_reading,
+)
 from jyut_ocr.proofread.seal import (  # noqa: E402
     content_fidelity_on, decision_provenance, missing_engine_doubt, punctuation_fusion_summary,
     seal_page, sealed_inputs,
@@ -660,6 +663,14 @@ def _prepare_merge_segments(page: _PageState) -> _MergeState:
             chosen, merge.order_text, page.mode = other, other_engine, "merge-order-conflict-fell-back"
         elif structured_only_in_other and not other_looped:
             chosen, merge.order_text, page.mode = other, other_engine, "merge-order-conflict-fell-back-structured"
+        elif (not other_looped and len(other) >= len(preferred) * ORDER_CONFLICT_FLOOR
+              and upright_reading(preferred, other, order_engine)):
+            # The preferred engine read a name list across its printed
+            # columns: every surname, then every next character (names.py).
+            # The characters are the same, so length and repetition see
+            # nothing; the other engine's reading, where it runs down the
+            # columns, is the page's.
+            chosen, merge.order_text, page.mode = other, other_engine, "merge-order-conflict-fell-back-read-across"
         else:
             chosen, merge.order_text = preferred, order_engine
         merge.segments = [{"tag": "equal", "a": chosen,
@@ -1115,6 +1126,12 @@ def _adjudicate_and_resolve(page: _PageState, merge: _MergeState) -> None:
                 dict(n, witness={"marksLeftOut": left_out})
                 for n in nominate_tables(page.blocks, witness) if n["block"] not in plain],
                 key=lambda n: n["block"])
+    # A name list read across its printed columns (nominate_name_lists): the
+    # evidence is in engine A's own reading, so it holds where both engines
+    # read the list the same way, and on an order-conflict page that keeps
+    # engine A's reading, where one block read in another order says nothing.
+    if merge.table_work and (page.mode == "merge" or merge.order_text == "A"):
+        merge.nominations = merge_nominations(merge.nominations, nominate_name_lists(page.blocks))
     union_pieces: dict[int, str] = {}
 
     def block_union(segs: Sequence[Mapping[str, Any]], seg_starts: Sequence[int],
@@ -2403,6 +2420,14 @@ def _merge_tables(page: _PageState, merge: _MergeState) -> None:
                     + " - check the marks against the image")})
             continue
         as_written = table
+        print_direction = page_print_direction(page.blocks, image_size(page.render_bytes))
+        if nominated_by is not None and nominated_by.get("namesAcross"):
+            # Surnames in a row across the block say its names stand upright,
+            # one a column.  The block's own box, often wider than tall, is
+            # no evidence of horizontal print; the rest of the page's is.
+            print_direction = page_print_direction(
+                [block for j, block in enumerate(page.blocks) if j not in region],
+                image_size(page.render_bytes)) or "vertical"
         orientation_context = (f"rebuilt block {layout}, full-page boxes "
                                f"{[page.blocks[j].get('box') for j in region]}; source grid:\n{table}")
         # The rebuild was asked for the physical grid; the benchmark's rule
@@ -2415,8 +2440,7 @@ def _merge_tables(page: _PageState, merge: _MergeState) -> None:
                 turn=lambda written: turn_records(written, page.draft2, ask=lambda grid: ask_first_record(
                     grid, page.render_bytes, page.client, page.arguments.max_tokens, context=orientation_context)),
                 table_orientation=page.table_orientation_mode, context=orientation_context,
-                witness=page.draft2, print_direction=page_print_direction(page.blocks, image_size(page.render_bytes)),
-                physical=True)
+                witness=page.draft2, print_direction=print_direction, physical=True)
             page.table_orientation_evidence.append(table_orientation_record(
                 as_written, oriented, how, page.render_bytes, page.table_orientation_mode, layout))
             if orientation_undecided(how):
@@ -3769,6 +3793,11 @@ def _finalize_and_seal(page: _PageState) -> dict[str, Any]:
     # cannot settle is a doubt on the page (image_review), sealed as such.
     if page.reviewing:
         page.writer_text, page.coverage_review = page.image_review(page.writer_text, "coverage-review")
+    # A name list still read across its columns, whichever way the page came by
+    # it (names_read_across): both engines and the rebuild, or a transcription.
+    across = names_across_doubt(page.writer_text or "")
+    if across is not None:
+        page.doubts.append(across)
     final_tables = [page.writer_text[a:b] for a, b in table_spans(page.writer_text)]
     table_mapping_current, table_correspondence = _content_fidelity.refresh_table_mapping(page.tables, final_tables)
     table_mapping_current = page.source_table_mapping_current and table_mapping_current
