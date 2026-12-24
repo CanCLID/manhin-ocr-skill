@@ -242,6 +242,10 @@ from jyut_ocr.proofread.table_rebuild import (  # noqa: E402
     rebuild_lock, rebuild_region, rebuild_table, rebuilt_edges, region_witness, settle_by_union,
     unread_crop, unread_sites, unread_spot, unwritten_readings, window_merge,
 )
+from jyut_ocr.proofread.names import (  # noqa: E402
+    SURNAMES, SURNAME_KINDS, SURNAME_RUN, SURNAME_RUN_PAIR, merge_nominations, names_across_doubt,
+    names_read_across, nominate_name_lists, surname_runs, upright_reading,
+)
 from jyut_ocr.proofread.seal import (  # noqa: E402
     BUILD_REFUSED_TABLES_KEY, CONTENT_FIDELITY_KEY, INFORMATIONAL_PROVENANCE, LEGACY_ABSENT_KEYS,
     LEGACY_REASON, OPTIONAL_PROVENANCE, PROVENANCE_ABSENT_MEANS, ROUND4_DEFAULTS, SEALED_ON,

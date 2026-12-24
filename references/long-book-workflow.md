@@ -89,7 +89,7 @@ A 套佢一樣出 packet 題（exit `10`）；B 套經 http 問模型。`--worke
 
 - **merge**（兩個引擎都有字）：對齊兩份底稿；一致嘅字唔問，分歧（唔係異體）裁圖問校對者（裁決，「字: …」）；逐段數標點（census）同加標點（按 `--punctuation-mode` 一次問晒或者分開問），唔准改字；之後補讀同排版（段落、標題、表格），排版結果要過字元守門（`verify_characters`、刪字檢查）；被拒就重試一次，再唔得就用退返嘅版本加疑點。排版唔准加標點（除咗編號括號）；不過引擎格仔唔收嘅表（`tablesRejected`）冇逐段加標點，由排版對住頁圖寫，表入面兩個引擎都喺同一位讀到嘅標點（例如列舉嘅「、」、表頭嘅括號）准寫喺佢寫嘅表入面，每個最多兩個引擎讀到嘅次數，記入 seal 嘅 `tableMarksAllowed`；表外正文照舊一個都唔准加。排版步收到嘅文字原文記入 seal 嘅 `structureInput`（`text`、`characters`、`sha256`；超過兩萬字淨留頭兩萬字，記 `truncated`），排版有冇漏嘢可以直接對。
 - **transcribe**：得一份底稿（`--single-engine`、缺引擎 A、加咗 `--allow-missing-engine-b` 而缺引擎 B、引擎 B 截斷而且一開始就重複到底、冇漢字但有西文或者數字嘅頁）：對住頁圖轉錄，底稿做提示（有提示模型答唔出，就淨係對頁圖再問一次，記 `transcribed-without-hint`）。
-- **merge-order-conflict**：兩個引擎嘅閱讀次序對唔上（例如直排題名頁一個引擎亂咗欄序），逐字對齊冇意義，成頁用偏好嗰個引擎嘅讀法。
+- **merge-order-conflict**：兩個引擎嘅閱讀次序對唔上（例如直排題名頁一個引擎亂咗欄序），逐字對齊冇意義，成頁用偏好嗰個引擎嘅讀法。偏好嗰個引擎將直排名單橫住讀（連續一串姓氏），另一個冇，或者兩個都係而另一個係引擎 A（有版面，可以重建），就改用另一個（`merge-order-conflict-fell-back-read-across`）。
 - **blank-page**：兩個引擎都冇字（或者淨係頁碼、書眉；或者淨係全書量到嘅版心，合併之前先刪走，記 `heads-only-page`），唔問就封空頁；一個引擎讀出一大段自己重複、另一個冇見過嘅字，當冇支持丟咗，記 `unsupported-reading`。開咗 `--content-fidelity on` 而清點話有內容，就改走 **image-recovery**：對住整頁原圖補讀同覆核。
 
 **標點模式（`--punctuation-mode`）**：`auto` 係預設，packet 融合、http 拆分，保留兩條路線原本做法；`split` 兩條路線都先 census 再 punctuate；`fused` 兩條路線共用同一 prompt、答案格式同解析器，一次答「符號／雙圈／形狀」、分隔線 `---PUNCTUATED---` 同加標點後嘅原文。唔綁定模型或者 agent 平台。HTTP 融合題型叫 `census+punctuate`，可以由 `--effort-policy` 單獨設定；重試題型保持獨立，冇列入 policy 就用原本全局上限。
@@ -295,6 +295,7 @@ ATX 標題放喺收尾 `#` 之前，硬換行放喺行尾兩個空格或者 `\` 
 - `table-orientation-turned`：結構步自己寫嘅表，引擎 B 嘅閱讀次序同分行定到要轉，就轉咗（D23 `structure-table-oriented`）。但兩個數都係引擎 B 一次讀法：佢逐條橫行讀直排表、一行讀幾格，寫啱咗嘅表都會數成要轉；頁面上冇其他嘢核得到（合計唔算：佢印喺欄腳定自成一欄，對得上嘅軸唔同），`tableOrientation` 會寫明淨係憑引擎 B。每次轉都有呢個疑點，要對住圖睇有冇轉錯。
 - `table-orientation-undecided`：方向定唔到，照重建咗嘅樣留（結構步自己寫嘅表：引擎 B 嘅次序同分行定唔到同一個轉法，就照答案留）；`cell-direction-undecided`：一格字嘅讀向定唔到，照引擎讀出嚟嘅樣留。兩次睇圖答案唔一致都係呢個疑點：兩個引擎讀橫排格一律由左至右，唔可以做第三票；直排書入面由右至左印嘅橫排表頭最常中，要對住圖核。
 - `table-note-marker-unverified`：格入面嘅註號係引擎 A 讀嘅（大過二十嘅圈碼成日讀錯）。引擎用 LaTeX 包住嘅註號（`$ ^{⑲} $`、`$ \textcircled{9} $`、`$ ^{203} $`）喺頁面寫返淨註號：圈碼照讀，阿拉伯數字寫成上標數字（`²⁰³`），註腳步驟同修書照認得佢係同一個註號；疑點後面會列出寫咗乜。似算式嘅（`m$^{2}$`、數字後面嘅阿拉伯數字上標）唔郁。
+- `names-read-across`：頁面寫好之後仲有連續一串姓氏（六個或以上，或者兩串五個，而且最少四個唔同姓）：直排名單每人一直行，橫住讀就會先讀晒所有人個姓，再讀第二個字，姓名、機關、職務會配錯人。技能會先將嗰個 block 當漏咗嘅表交去重建（`tableNominations` 有 `namesAcross`），兩個引擎一齊讀錯、或者讀序衝突頁跟引擎 A 都會問；重建唔收、模型答唔係表格、或者成頁冇引擎 A 版面，就留低呢個疑點，要逐個人對圖。先讀完成串姓名、再讀成串職務嘅亂法冇呢個記號，捉唔到。
 - `table-rebuild-refused`：重建唔收，用退返嘅版本；`table-rebuilt-unvouched`：重建嘅表冇第二個讀法證實。
 - `table-not-built`：引擎讀到表格但格仔俾否決，結構步問咗兩次都冇寫成表（`--build-refused-tables`）。嗰段字照散文留低，格入面嘅數字唔喺頁上面，要對圖補。
 - `table-continuation-merged`：跨頁表併咗做一張，對住 `page-NNNN-stitch-01.png` 核接口；`table-continuation-undecided`：似續表但定唔到，冇併；`table-continuation-unaligned`：欄數唔同、對唔到格，冇併；`table-continuation-cell-joined`：被頁切斷嘅一格字駁返埋；`table-continuation-blocked`：其中一頁嘅表冇寫成表，接唔到：修好嗰頁再跑一次 stitch。
